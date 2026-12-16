@@ -527,29 +527,38 @@ const LSTYLE = {
   state: { font: '600 12px "Exo 2",sans-serif', fill: '#9fdcff', glow: 'rgba(30,140,255,.8)', k: 15 },
   county: { font: '400 11px "Exo 2",sans-serif', fill: '#7ec4ee', glow: 'rgba(20,120,230,.8)', k: 17 }
 };
+const VSTYLE = '700 12px "Exo 2",sans-serif';
 function sortLabels() { labelOrder = places.slice().sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || b.area - a.area); }
 const tmp = new THREE.Vector3();
 function drawLabels() {
   lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lab.width, lab.height);
-  if (!$('#lyLabels').checked) return;
+  const ovVals = curOv && curOv.vals && curOv.vals.size && (curOv.meta.us ? usOvOn() : ovMesh.visible) ? curOv.vals : null;
+  const ovKind = ovVals ? (curOv.meta.us ? (curOv.level === 'c' ? 'county' : 'state') : 'country') : '';
+  const names = $('#lyLabels').checked;
+  if (!names && !ovVals) return;
   lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
   const W = innerWidth, H = innerHeight, cam = camera.position, alt = view.alt, boxes = [];
   const show = { country: $('#lyCountries').checked, state: $('#lyStates').checked, county: $('#lyCounties').checked };
   let drawn = 0;
   for (const o of labelOrder) {
-    if (!show[o.kind]) continue;
+    const r = o.kind === ovKind ? ovVals.get(o.f.id) : null;
+    if (!names && !r) continue;
+    if (!show[o.kind] && !r) continue;
     const st = LSTYLE[o.kind];
-    if (Math.sqrt(o.area) * st.k < alt) continue;
+    if (Math.sqrt(o.area) * st.k * (r ? 2.2 : 1) < alt) continue;
     if (o.kind === 'state' && alt > 1.7) continue;
     const facing = o.p.dot(cam);
     if (facing < 1.0005) continue;
     tmp.copy(o.p).project(camera);
     const x = (tmp.x + 1) / 2 * W, y = (1 - tmp.y) / 2 * H;
     if (x < -40 || x > W + 40 || y < -20 || y > H + 20) continue;
-    const text = o.kind === 'county' ? o.short : o.name;
+    const text = names ? (o.kind === 'county' ? o.short : o.name) : '';
+    const vt = r ? fmtNum(r[0], curOv.meta.unit) : '';
     lctx.font = st.font;
-    const w = lctx.measureText(text).width + 8, h = 16;
+    let w = text ? lctx.measureText(text).width + 8 : 0;
+    if (vt) { lctx.font = VSTYLE; w = Math.max(w, lctx.measureText(vt).width + 8); }
+    const h = text && vt ? 30 : 16, ty = text && vt ? y - 7 : y;
     const bx = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
     if (boxes.some(q => bx.x0 < q.x1 && bx.x1 > q.x0 && bx.y0 < q.y1 && bx.y1 > q.y0)) continue;
     boxes.push(bx);
@@ -557,7 +566,8 @@ function drawLabels() {
     const d = cam.length(), cosH = 1 / d;
     lctx.globalAlpha = clamp((facing / d - cosH) / (1 - cosH) * 5, 0, 1);
     lctx.shadowColor = st.glow; lctx.shadowBlur = 7;
-    lctx.fillStyle = st.fill; lctx.fillText(text, x, y);
+    if (text) { lctx.font = st.font; lctx.fillStyle = st.fill; lctx.fillText(text, x, ty); }
+    if (vt) { const vy = text ? y + 8 : y; lctx.font = VSTYLE; lctx.shadowBlur = 0; lctx.lineJoin = 'round'; lctx.lineWidth = 3.5; lctx.strokeStyle = 'rgba(0,10,20,.9)'; lctx.strokeText(vt, x, vy); lctx.fillStyle = '#ffffff'; lctx.fillText(vt, x, vy); }
     if (++drawn > 260) break;
   }
   lctx.globalAlpha = 1; lctx.shadowBlur = 0;
