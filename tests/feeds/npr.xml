@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE x [<!ENTITY a "aaaaaaaa">]>
+<rss><channel><item><title>&a;</title></item></channel></rss>

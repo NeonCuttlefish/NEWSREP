@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:gdacs="http://www.gdacs.org" xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#">
+<channel><title>Test feed (made up)</title>
+<item><title>Green alert for tropical cyclone TESTSTORM-26</title><gdacs:eventtype>TC</gdacs:eventtype><gdacs:eventname>TESTSTORM-26</gdacs:eventname><gdacs:alertlevel>Green</gdacs:alertlevel><gdacs:severity unit="km/h" value="185">Category 2, 185 km/h</gdacs:severity><geo:Point><geo:lat>21.4</geo:lat><geo:long>-87.9</geo:long></geo:Point><gdacs:todate>Mon, 14 Dec 2026 12:00:00 GMT</gdacs:todate></item>
+<item><title>Earthquake test</title><gdacs:eventtype>EQ</gdacs:eventtype><geo:Point><geo:lat>1</geo:lat><geo:long>2</geo:long></geo:Point></item>
+<item><title>Orange alert for tropical cyclone BAD&lt;x&gt;</title><gdacs:eventtype>TC</gdacs:eventtype><gdacs:eventname>BAD&lt;x&gt;</gdacs:eventname><gdacs:severity unit="km/h" value="120">x</gdacs:severity><geo:Point><geo:lat>-15</geo:lat><geo:long>60</geo:long></geo:Point></item>
+</channel></rss>

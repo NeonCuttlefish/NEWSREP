@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Test outlet B</title>
+<item><title>Peru earthquake: Lima residents flee as 7.1 quake strikes coast</title>
+<description>The quake hit near the Peruvian capital, with no immediate reports of deaths, authorities said.</description>
+<link>https://example.org/b/peru-quake</link><pubDate>Sun, 13 Dec 2026 18:45:00 GMT</pubDate></item>
+<item><title>Thousands protest in Belgrade over election results</title>
+<description>Demonstrators marched through the Serbian capital demanding a recount; police used tear gas near parliament.</description>
+<link>https://example.org/b/belgrade</link><pubDate>Mon, 14 Dec 2026 10:10:00 GMT</pubDate></item>
+<item><title>Drone strike hits fuel depot in Zaporizhzhia region, Ukraine says</title>
+<description>Ukrainian officials said a drone attack set a depot on fire overnight.</description>
+<link>https://example.org/b/zap</link><pubDate>Mon, 14 Dec 2026 05:30:00 GMT</pubDate></item>
+</channel></rss>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Test outlet A</title>
+<item><title>Strong earthquake shakes Lima as residents flee buildings - BBC News</title>
+<description><![CDATA[<p>A magnitude 7.1 earthquake struck off the coast of Peru on Sunday, shaking buildings in Lima. Officials said rescue teams were checking for damage.</p>]]></description>
+<link>https://example.com/a/quake-lima</link><pubDate>Sun, 13 Dec 2026 18:20:00 GMT</pubDate></item>
+<item><title>Kenya parliament passes new finance bill after long debate</title>
+<description>Lawmakers in Nairobi approved the budget measure late on Saturday, despite opposition objections over tax rises.</description>
+<link>https://example.com/a/kenya-bill</link><pubDate>Sat, 12 Dec 2026 21:00:00 GMT</pubDate></item>
+<item><title>Mobile phone makers face new rules on repairs</title>
+<description>Regulators said makers must offer spare parts for seven years.</description>
+<link>http://example.com/a/phones</link><pubDate>Sun, 13 Dec 2026 08:00:00 GMT</pubDate></item>
+<item><title>Old story that should be dropped</title><description>From last month in Paris.</description>
+<link>https://example.com/a/old</link><pubDate>Mon, 09 Nov 2026 08:00:00 GMT</pubDate></item>
+</channel></rss>

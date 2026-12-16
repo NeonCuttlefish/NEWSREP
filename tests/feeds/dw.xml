@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel><title>Test outlet D</title></channel>
+<item><title>Germany: Court in Munich sentences ex-manager for fraud</title>
+<description>A Bavarian court handed down a five-year prison term in the accounting fraud case.</description>
+<link>https://example.de/d/fraud</link><dc:date>2026-12-14T11:00:00Z</dc:date></item>
+<item><title>Measles outbreak spreads in Georgia, health officials warn</title>
+<description>The US state reported new cases around Atlanta this week, health officials said.</description>
+<link>https://example.de/d/measles</link><dc:date>2026-12-13T15:00:00Z</dc:date></item>
+</rdf:RDF>

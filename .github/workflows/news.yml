@@ -1,0 +1,50 @@
+name: Update news
+
+on:
+  schedule:
+    - cron: '17 */8 * * *'   # every 8 hours (00:17, 08:17, 16:17 UTC); change to suit
+  workflow_dispatch:          # adds a "Run workflow" button
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-news
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the optional Claude step
+        run: pip install -r crawler/requirements.txt
+
+      - name: Run the news crawler
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+        run: python crawler/crawler.py
+
+      - name: Update storm tracks
+        continue-on-error: true
+        run: python crawler/storms.py
+
+      - name: Save the new news file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/events.json data/storms.json
+          if [ -d data/news-archive ]; then git add data/news-archive; fi
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "Update news and storms"
+            git push
+          fi

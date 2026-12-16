@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World news globe</title>
+<meta name="claude:search" content="An interactive 3D world news globe drawn as a glowing blue wireframe mesh. Color-coded pins mark this week's news incidents and major events since 1990, each with a short summary. Search by keyword, browse past years with a timeline slider, and color countries by hundreds of public statistics like population, life expectancy, CO2 and literacy, with favorites. US states and counties show as you zoom in.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#d6f3ff;--dim:#7fb8d8;--acc:#4fd2ff;--line:rgba(79,210,255,.28);--pane:rgba(2,12,24,.74)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:15px/1.45 "Exo 2",system-ui,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl{cursor:grab;outline:none}
+#gl.drag{cursor:grabbing}
+#lab{pointer-events:none}
+.pane{position:fixed;background:var(--pane);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#top{top:12px;left:12px;width:min(330px,calc(100vw - 24px));padding:12px}
+h1{margin:0 0 10px;font-size:20px;line-height:1.05;font-weight:600;color:#ecfaff}
+#q{width:100%;min-height:44px;font:inherit;font-size:16px;color:#ecfaff;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+#q::placeholder{color:var(--dim)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#sug{list-style:none;margin:6px 0 0;padding:0;max-height:min(260px,40vh);overflow:auto}
+#sug:empty{display:none}
+#sug button{display:block;width:100%;text-align:left;font:inherit;font-size:15px;color:var(--ink);background:none;border:0;border-radius:6px;padding:8px 9px;min-height:40px;cursor:pointer}
+#sug button small{color:var(--dim);margin-left:6px;font-size:13px}
+#sug button:hover,#sug button.on{background:rgba(79,210,255,.16)}
+summary{margin-top:8px;font-size:14px;color:var(--dim);cursor:pointer;min-height:32px;display:flex;align-items:center}
+#lyr[open] summary{display:none}
+@media(max-width:600px){#lyr[open] summary{display:flex}}
+.layers{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:8px;font-size:14px;color:var(--dim)}
+.layers label{display:flex;align-items:center;gap:6px;min-height:36px;cursor:pointer}
+.layers input{accent-color:var(--acc);width:18px;height:18px;margin:0}
+#info{left:12px;max-width:min(520px,calc(100vw - 110px));padding:9px 13px;font-size:14px}
+#info b{color:#ecfaff;font-weight:600}
+#info span{color:var(--dim)}
+#nav{display:grid;gap:6px;padding:6px}
+#nav button{width:44px;height:44px;font:600 20px/1 "Exo 2",sans-serif;color:var(--ink);background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+#nav button[aria-pressed=true]#storm{background:rgba(79,210,255,.28);border-color:var(--ink)}
+#nav button svg{vertical-align:middle}
+#nav button:hover{background:rgba(79,210,255,.18)}
+#nav #rot[aria-pressed=true]{background:rgba(79,210,255,.28);border-color:var(--acc);color:#fff}
+#nav #home{font-size:13px}
+#alt{text-align:center;font-size:12px;color:var(--dim);padding-bottom:2px}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--acc);font-size:15px;pointer-events:none;text-align:center}
+#load.side{top:auto;bottom:70px;transform:translateX(-50%);font-size:13px;color:var(--dim)}
+#load:empty{display:none}
+
+.row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.row h1{margin:0;flex:1}
+.ib{width:44px;height:44px;flex:none;font:600 20px/1 "Exo 2",sans-serif;color:var(--ink);background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:8px;cursor:pointer;display:grid;place-items:center}
+.ib:hover{background:rgba(79,210,255,.18)}
+#ovRow{display:flex;gap:8px;align-items:center;margin-top:8px}
+#ovRow label{font-size:14px;color:var(--dim)}
+select{flex:1;min-height:40px;font:inherit;font-size:15px;color:#ecfaff;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+#legend{margin-top:8px;font-size:12px;color:var(--dim)}
+#legend:empty{display:none}
+#legend .t{color:#ecfaff;font-size:13px}
+.lg-bar{display:flex;height:10px;border-radius:3px;overflow:hidden;margin:5px 0 2px}
+.lg-bar i{flex:1}
+.lg-lab{display:flex;justify-content:space-between;gap:4px}
+#filt{margin-top:8px;font-size:13px;color:var(--dim)}
+#filt:empty{display:none}
+.lk{font:inherit;color:var(--acc);background:none;border:0;padding:4px 2px;cursor:pointer;text-decoration:underline;min-height:32px}
+#sug li.h{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:8px 9px 2px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;flex:none;box-shadow:0 0 6px currentColor;background:currentColor;vertical-align:middle}
+#menu{top:0;left:0;bottom:0;width:min(390px,100vw);border-radius:0 12px 12px 0;display:flex;flex-direction:column;z-index:30;transform:translateX(-105%);transition:transform .22s;visibility:hidden}
+#menu.open{transform:none;visibility:visible}
+#menu header{display:flex;align-items:center;gap:8px;padding:12px 12px 8px}
+#menu header h2{flex:1;margin:0;font-size:18px;font-weight:600;color:#ecfaff}
+.tabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;min-height:42px;font:inherit;font-size:14px;color:var(--dim);background:none;border:0;border-bottom:2px solid transparent;cursor:pointer}
+.tabs button[aria-selected=true]{color:#ecfaff;border-color:var(--acc)}
+.tabp{flex:1;overflow:auto;padding:10px 12px 18px}
+.tabp[hidden]{display:none}
+.tabp h3{margin:14px 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.tabp p{margin:6px 0 10px;font-size:14px;color:#c4e6f7}
+.cats label{display:flex;align-items:center;gap:8px;min-height:38px;font-size:14px;cursor:pointer}
+.cats input{accent-color:var(--acc);width:18px;height:18px;margin:0}
+.cats small{margin-left:auto;color:var(--dim)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:stretch;gap:2px;border-radius:8px}
+.list li.on{background:rgba(79,210,255,.14)}
+.list .nm{flex:1;text-align:left;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:8px;padding:7px 8px;min-height:44px;cursor:pointer;display:flex;align-items:center}
+.list .nm:hover{background:rgba(79,210,255,.12)}
+.list .nm span{display:block}
+.list .nm small{display:block;color:var(--dim);font-size:12px}
+.star{width:40px;flex:none;font-size:19px;color:#4c6d82;background:none;border:0;border-radius:8px;cursor:pointer}
+.star[aria-pressed=true]{color:#ffd23f;text-shadow:0 0 8px rgba(255,210,63,.6)}
+.star:hover{background:rgba(255,210,63,.1)}
+#ovQ,#feedQ{width:100%;min-height:42px;font:inherit;font-size:15px;color:#ecfaff;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+#ovCount{font-size:12px;color:var(--dim);margin-bottom:4px}
+#card{top:12px;right:12px;width:min(360px,calc(100vw - 24px));padding:14px 16px 12px;z-index:10;max-height:calc(100vh - 110px);overflow:auto}
+#card[hidden]{display:none}
+#card h2{margin:0 0 8px;font-size:18px;line-height:1.25;color:#fff;font-weight:600;padding-right:40px}
+#card .pl{color:#ecfaff;font-size:14px}
+#card .dt{color:var(--dim);font-size:14px;margin-bottom:10px}
+#card p{margin:0 0 10px}
+#card .meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+#card .rm{margin:8px 0 6px;padding-top:8px;border-top:1px solid rgba(120,200,255,.18);font-size:13px}
+#card .rm b{color:#ecfaff;font-weight:600}
+#card .rm ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px}
+#card .rm a{color:#7fd8ff;text-decoration:underline;text-underline-offset:2px}
+#card .rm a:focus-visible{outline:2px solid #7fd8ff;outline-offset:2px}
+#card .x{position:absolute;top:6px;right:6px;border:0;background:none}
+#card .pg{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--dim)}
+#card .pg:empty{display:none}
+#time{left:12px;right:12px;bottom:12px;padding:6px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#time input[type=range]{flex:1 1 240px;accent-color:var(--acc);height:36px;margin:0}
+#tlab{min-width:210px;font-size:13px;color:var(--dim)}
+#tlab b{font-size:16px;color:#fff;font-weight:600;margin-right:6px}
+#tday{flex:0 0 auto;width:auto;max-width:190px;font-size:14px;padding:4px 6px}
+.tb{min-height:40px;padding:0 12px;font:inherit;font-size:14px;color:var(--ink);background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.tb[aria-pressed=true]{background:rgba(79,210,255,.22);color:#fff;border-color:var(--acc)}
+#tall{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dim);min-height:40px;cursor:pointer}
+#tall input{accent-color:var(--acc);width:18px;height:18px;margin:0}
+#topBody{display:block}
+#tBody{display:contents}
+.mini .i-shut{display:none}
+.mini .i-open,.mini .i-shut{align-items:center;gap:6px}
+.mini .i-open{display:flex}
+#topMin{margin-left:auto;width:36px;height:36px}
+#top.min{width:auto;padding:6px}
+#top.min .row{margin:0}
+#top.min h1,#top.min #topBody{display:none}
+#top.min #topMin{margin-left:0;width:44px;height:44px}
+.min .mini .i-open{display:none}
+.min .mini .i-shut{display:flex}
+#tMin{padding:0 10px;display:flex;align-items:center}
+#tMinYr{font-size:14px;font-weight:600;color:#fff}
+#time.min{right:auto;padding:6px}
+#time.min #tBody{display:none}
+#time.min #tMin{min-height:44px}
+body.tmin #rside{bottom:12px}
+body.tmin #load.side{bottom:76px}
+#rside{position:fixed;right:12px;bottom:76px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 100px);z-index:5}
+#rside .pane{position:static}#rside #nav{flex:none}
+#keys{width:230px;padding:8px 10px 10px;overflow:auto;min-height:0;flex:0 1 auto}
+.khead{display:flex;align-items:center;gap:8px}
+.khead h2{flex:1;margin:0;font-size:14px;font-weight:600;color:#ecfaff;letter-spacing:.04em}
+#kMin{width:32px;height:32px}
+#keys.min{width:auto;padding:6px}
+#keys.min .khead h2,#keys.min #kBody{display:none}
+#keys.min #kMin{width:44px;height:44px}
+#keys h3{margin:8px 0 2px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+#newsKey:empty{display:none}
+.kc{display:flex;align-items:center;width:100%;min-height:30px;padding:2px 4px;font:inherit;font-size:13px;color:var(--ink);background:none;border:0;border-radius:6px;cursor:pointer;text-align:left}
+.kc:hover{background:rgba(79,210,255,.12)}
+.kc[aria-pressed=false]{opacity:.38}
+.kc[aria-pressed=false] .dot{box-shadow:none}
+.kn{margin:4px 4px 6px;font-size:12px;color:var(--dim)}
+#stormKey h3{margin-top:8px}
+.kc small{margin-left:auto;color:var(--dim);padding-left:8px}
+#keys #legend{margin-top:8px}
+#keys #legend:empty{display:none}
+#info{bottom:76px}
+#load.side{bottom:130px}
+@media(max-width:600px){#card{top:auto;bottom:118px;left:12px;right:12px;width:auto;max-height:44vh}#time{gap:4px 6px}#time input[type=range]{flex:1 1 60px}#tlab{min-width:0;flex:1 1 100%;order:-1}#tlatest{padding:0 8px}#tday{flex:0 1 auto;max-width:150px}#info{bottom:118px}#rside{bottom:118px;max-height:calc(100vh - 140px)}#keys{width:200px}#info{display:none}#nav{gap:4px;padding:4px}#nav button{width:40px;height:40px}#top{width:calc(100vw - 24px)}}
+@media(max-width:600px){#top{padding:10px}h1{font-size:18px;margin-bottom:8px}.layers{font-size:13px;gap:0 12px}#info{font-size:13px;bottom:12px}}
+@media(max-width:600px){body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="3D wireframe globe. Drag to spin, scroll or pinch to zoom, double-click to dive in."></canvas>
+<canvas id="lab" aria-hidden="true"></canvas>
+<div id="load">Loading the globe…</div>
+<section class="pane" id="top">
+  <div class="row"><button class="ib" id="mbtn" aria-label="Open menu" aria-expanded="false" aria-controls="menu">&#9776;</button><h1>World news globe</h1><button class="ib mini" id="topMin" aria-expanded="true" aria-controls="topBody" aria-label="Hide search and filters" title="Hide search and filters"><span class="i-open"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="i-shut"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span></button></div>
+  <div id="topBody">
+  <input id="q" type="search" placeholder="Search news, places or stats" autocomplete="off" aria-label="Search news, places or statistics">
+  <ul id="sug" role="listbox"></ul>
+  <div id="filt" aria-live="polite"></div>
+  <div id="ovRow"><label for="ovSel">Overlay</label><select id="ovSel"></select></div>
+  </div>
+</section>
+<aside class="pane" id="menu" aria-label="Menu">
+  <header><h2>Menu</h2><button class="ib" id="mclose" aria-label="Close menu">&#10005;</button></header>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-news" aria-selected="true" aria-controls="p-news">News</button>
+    <button role="tab" id="t-ov" aria-selected="false" aria-controls="p-ov">Overlays</button>
+    <button role="tab" id="t-lyr" aria-selected="false" aria-controls="p-lyr">Layers</button>
+    <button role="tab" id="t-about" aria-selected="false" aria-controls="p-about">About</button>
+  </div>
+  <div class="tabp" id="p-news" role="tabpanel">
+    <h3>Categories</h3><div class="cats" id="cats"></div>
+    <h3>Incidents on the map</h3>
+    <input id="feedQ" type="search" placeholder="Filter by keyword" autocomplete="off" aria-label="Filter incidents by keyword">
+    <ul class="list" id="feed"></ul>
+  </div>
+  <div class="tabp" id="p-ov" role="tabpanel" hidden>
+    <p>Pick a statistic to color the countries. Star the ones you use most and they show in the Overlay dropdown.</p>
+    <input id="ovQ" type="search" placeholder="Search statistics, e.g. literacy, CO2, doctors" autocomplete="off" aria-label="Search overlays">
+    <div id="ovCount"></div>
+    <ul class="list" id="ovList"></ul>
+  </div>
+  <div class="tabp" id="p-lyr" role="tabpanel" hidden>
+    <div class="cats">
+      <label><input type="checkbox" id="lyPins" checked>News pins</label>
+      <label><input type="checkbox" id="lyStorms">Storm tracks (hurricanes, typhoons, cyclones)</label>
+      <label><input type="checkbox" id="lyCountries" checked>Country borders</label>
+      <label><input type="checkbox" id="lyStates" checked>US states</label>
+      <label><input type="checkbox" id="lyCounties" checked>US counties (when zoomed in)</label>
+      <label><input type="checkbox" id="lyGrid" checked>Wire mesh</label>
+      <label><input type="checkbox" id="lyLabels" checked>Place names</label>
+    </div>
+  </div>
+  <div class="tabp" id="p-about" role="tabpanel" hidden>
+    <h3>News</h3>
+    <p id="aboutNews"></p>
+    <p id="aboutHow">A news crawler reads several outlets' public feeds, groups stories about the same incident, sorts each into a category, finds where it happened, writes a short summary and places it on the map. Each card names the outlets it came from. The crawler runs every 8 hours, and an open page picks up each new run within about 20 minutes.</p>
+    <h3>Past events</h3>
+    <p>Major events from 1990 on, compiled from Wikipedia's year pages. Use the year slider at the bottom to browse them.</p>
+    <h3>Storms</h3>
+    <p id="aboutStorms">Tropical storm tracks from IBTrACS, the global best-track archive kept by NOAA. Turn them on with the storm button or in Layers. Each line is colored by the storm's strength at that point, and the year slider picks the season. Latest news shows storms active in the last two days.</p>
+    <h3>News by day</h3>
+    <p>Each crawler run adds its day to the day list next to Latest news. Pick a day to see only that day's incidents. Days older than a week move to the news archive and stay in the list.</p>
+    <h3>Statistics</h3>
+    <p id="aboutStats"></p>
+    <p>World statistics are by country. US statistics show states from far away and counties when you zoom in. Some years are estimates or projections from the source, and the legend shows which year each map uses. Where a country has no figure for the chosen year, the closest earlier year is used.</p>
+    <h3>Map</h3>
+    <p>Country borders from Natural Earth, US states and counties from the US Census Bureau.</p>
+  </div>
+</aside>
+<article class="pane" id="card" hidden aria-live="polite"></article>
+<div class="pane" id="info"><span>Drag to spin · scroll or pinch to zoom · double-click to dive in · click a place to select it</span></div>
+<div id="rside">
+<section class="pane" id="keys" aria-label="Color key">
+  <div class="khead"><h2>Key</h2><button class="ib mini" id="kMin" aria-expanded="true" aria-controls="kBody" aria-label="Hide color key" title="Hide color key"><span class="i-open"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="i-shut"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="#ff4d5e"/><circle cx="17" cy="7" r="3" fill="#ffd23f"/><circle cx="7" cy="17" r="3" fill="#3dffb0"/><circle cx="17" cy="17" r="3" fill="#6fa8ff"/></svg></span></button></div>
+  <div id="kBody">
+    <div id="newsKey"></div>
+    <div id="stormKey"></div>
+    <div id="legend" aria-live="polite"></div>
+  </div>
+</section>
+<div class="pane" id="nav">
+  <button id="zin" aria-label="Zoom in">+</button>
+  <button id="zout" aria-label="Zoom out">−</button>
+  <button id="storm" aria-label="Storm tracks" aria-pressed="false" title="Storm tracks"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 12m-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0M19.5 9.5C18 5 13 3.2 8.5 4.5M4.5 14.5C6 19 11 20.8 15.5 19.5M16.5 12c0-4-3-6.5-6.5-6.5M7.5 12c0 4 3 6.5 6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+  <button id="rot" aria-label="Auto-rotate" aria-pressed="true" title="Auto-rotate">&#10227;</button>
+  <button id="home" aria-label="Reset view">Reset</button>
+  <div id="alt"></div>
+</div>
+</div>
+<div class="pane" id="time">
+  <button class="tb mini" id="tMin" aria-expanded="true" aria-controls="tBody" aria-label="Hide year slider" title="Hide year slider"><span class="i-open"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="i-shut"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="12" r="3.2" fill="currentColor"/><path d="M3 7v10M21 7v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b id="tMinYr"></b></span></button>
+  <div id="tBody">
+  <button class="tb" id="tplay" aria-label="Play through the years">&#9654;</button>
+  <button class="tb" id="tlatest" aria-pressed="true">Latest news</button>
+<select id="tday" aria-label="News day"><option value="">All recent days</option></select>
+  <input type="range" id="tyear" min="1990" max="2026" step="1" value="2026" aria-label="Year">
+  <label id="tall"><input type="checkbox" id="tallc">All years</label>
+  <div id="tlab" aria-live="polite"></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-geo@3.1.0/dist/d3-geo.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const loadEl = $('#load');
+const D2R = Math.PI / 180;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- coordinates ----------
+function v3(lon, lat, r = 1) {
+  const a = lat * D2R, b = lon * D2R, c = Math.cos(a);
+  return new THREE.Vector3(r * c * Math.cos(b), r * Math.sin(a), -r * c * Math.sin(b));
+}
+function toLL(v) { const n = v.clone().normalize(); return [Math.atan2(-n.z, n.x) / D2R, Math.asin(Math.max(-1, Math.min(1, n.y))) / D2R]; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- renderer ----------
+const canvas = $('#gl'), lab = $('#lab'), lctx = lab.getContext('2d');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const dpr = Math.min(devicePixelRatio || 1, 2);
+renderer.setPixelRatio(dpr);
+renderer.setClearColor(0x000000, 1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 50);
+const globe = new THREE.Group(); scene.add(globe);
+const composer = new THREE.EffectComposer(renderer);
+composer.setPixelRatio(dpr);
+composer.addPass(new THREE.RenderPass(scene, camera));
+const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.9, 0.45, 0.32);
+composer.addPass(bloom);
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  lab.width = Math.round(w * dpr); lab.height = Math.round(h * dpr);
+  dirty = true;
+}
+
+// ---------- view state (camera orbits the globe) ----------
+function homeAlt() { const h = camera.fov * D2R / 2, w = Math.atan(Math.tan(h) * camera.aspect); return 1 / Math.sin(0.8 * Math.min(h, w)) - 1; }
+const HOME = { lon: -45, lat: 24, alt: 2.35 };
+const view = { ...HOME };
+const MIN_ALT = 0.01, MAX_ALT = 7;
+let vel = { lon: 0, lat: 0 }, spinning = !reduceMotion, autoRot = !reduceMotion, idleAt = 0, fly = null, dirty = true;
+function placeCamera() {
+  view.lat = clamp(view.lat, -89, 89);
+  view.lon = ((view.lon + 540) % 360) - 180;
+  view.alt = clamp(view.alt, MIN_ALT, MAX_ALT);
+  camera.position.copy(v3(view.lon, view.lat, 1 + view.alt));
+  camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0);
+  camera.near = Math.max(view.alt * 0.25, 0.0006);
+  camera.far = 1 + view.alt + 1.6;
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+}
+// degrees of arc per screen pixel, so dragging tracks the finger at any zoom
+const degPerPx = () => (Math.min(view.alt, 1.4) * camera.fov * D2R / innerHeight) / D2R * 1.15;
+
+// ---------- base: dark core + atmosphere ----------
+const core = new THREE.Mesh(new THREE.SphereGeometry(0.998, 192, 96), new THREE.MeshBasicMaterial({ color: 0x010913 }));
+globe.add(core);
+const atm = new THREE.Mesh(new THREE.SphereGeometry(1.11, 96, 48), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { c: { value: new THREE.Color(0x1f8fff) } },
+  vertexShader: 'varying vec3 vN;varying vec3 vP;void main(){vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}',
+  fragmentShader: 'uniform vec3 c;varying vec3 vN;varying vec3 vP;void main(){float d=clamp(dot(vN,normalize(vP)),0.,1.);gl_FragColor=vec4(c*pow(d,2.4)*0.75,1.);}'
+}));
+atm.renderOrder = -1; globe.add(atm);
+
+// ---------- wire mesh (geodesic, jittered so it reads hand-drawn like the reference) ----------
+const ICO = (() => {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => new THREE.Vector3(...p).normalize());
+  const F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  return { V, F };
+})();
+function hash(a, b, c, s) {
+  let h = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791) ^ s;
+  h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+const noise = (x, y, z) => 0.5 + 0.25 * Math.sin(x * 9.1 + Math.sin(y * 7.3) * 2.1) + 0.25 * Math.sin(z * 11.7 + Math.cos(x * 5.2) * 2.5) * Math.cos(y * 4.3);
+function buildGrid(N, keep, rgb, lo, hi) {
+  const pos = [], col = [], J = 0.42 * 1.1 / N;
+  const nPts = (N + 1) * (N + 2) / 2, P = new Float32Array(nPts * 3), B = new Float32Array(nPts);
+  const idx = (i, j) => i * (N + 1) - i * (i - 1) / 2 + j;
+  const p = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), ax = new THREE.Vector3();
+  for (const [ia, ib, ic] of ICO.F) {
+    const a = ICO.V[ia], b = ICO.V[ib], c = ICO.V[ic];
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) {
+      p.copy(a).addScaledVector(b.clone().sub(a), i / N).addScaledVector(c.clone().sub(a), j / N).normalize();
+      const kx = Math.round(p.x * 2e5), ky = Math.round(p.y * 2e5), kz = Math.round(p.z * 2e5);
+      ax.set(Math.abs(p.y) < 0.9 ? 0 : 1, Math.abs(p.y) < 0.9 ? 1 : 0, 0);
+      e1.crossVectors(p, ax).normalize(); e2.crossVectors(p, e1);
+      p.addScaledVector(e1, (hash(kx, ky, kz, 17) - 0.5) * J).addScaledVector(e2, (hash(kx, ky, kz, 91) - 0.5) * J).normalize();
+      const k = idx(i, j);
+      P[k * 3] = p.x; P[k * 3 + 1] = p.y; P[k * 3 + 2] = p.z;
+      B[k] = lo + (hi - lo) * clamp(noise(p.x, p.y, p.z), 0, 1);
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) {
+      const k0 = idx(i, j), k1 = idx(i + 1, j), k2 = idx(i, j + 1);
+      const cx = P[k0 * 3] + P[k1 * 3] + P[k2 * 3], cy = P[k0 * 3 + 1] + P[k1 * 3 + 1] + P[k2 * 3 + 1], cz = P[k0 * 3 + 2] + P[k1 * 3 + 2] + P[k2 * 3 + 2];
+      const r = Math.hypot(cx, cy, cz);
+      if (!keep(Math.atan2(-cz, cx) / D2R, Math.asin(cy / r) / D2R)) continue;
+      for (const [u, w] of [[k0, k1], [k1, k2], [k2, k0]]) for (const q of [u, w]) {
+        pos.push(P[q * 3], P[q * 3 + 1], P[q * 3 + 2]);
+        col.push(rgb[0] * B[q], rgb[1] * B[q], rgb[2] * B[q]);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+}
+const hex = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+
+// ---------- border lines from TopoJSON meshes ----------
+const STEP = 0.6 * D2R;
+function lineLayer(mls, r, color, opacity) {
+  const pos = [], a = new THREE.Vector3(), b = new THREE.Vector3(), m = new THREE.Vector3(), prev = new THREE.Vector3();
+  for (const line of mls.coordinates) {
+    for (let k = 1; k < line.length; k++) {
+      const [x0, y0] = line[k - 1], [x1, y1] = line[k];
+      if (Math.abs(x0) > 179.99 && Math.abs(x1) > 179.99) continue; // antimeridian cut, not a real edge
+      a.copy(v3(x0, y0)); b.copy(v3(x1, y1));
+      const n = Math.max(1, Math.ceil(a.angleTo(b) / STEP));
+      prev.copy(a);
+      for (let s = 1; s <= n; s++) {
+        m.copy(a).lerp(b, s / n).normalize();
+        pos.push(prev.x * r, prev.y * r, prev.z * r, m.x * r, m.y * r, m.z * r);
+        prev.copy(m);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
+  const l = new THREE.LineSegments(g, mat); l.renderOrder = 2;
+  return l;
+}
+function outline(feature, r, color) { // rings of one feature, for the selection highlight
+  const g = feature.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  return lineLayer({ coordinates: polys.flat() }, r, color, 1);
+}
+
+// ---------- features, names and lookup ----------
+const places = []; // {name, sub, kind, f, area, c:[lon,lat], p:Vector3, b:bounds}
+const KIND_RANK = { country: 0, state: 1, county: 2 };
+function largestCentroid(f) {
+  const g = f.geometry; if (!g) return null;
+  if (g.type === 'Polygon') return d3.geoCentroid(f);
+  let best = null, ba = -1;
+  for (const c of g.coordinates) { const p = { type: 'Polygon', coordinates: c }, a = d3.geoArea(p); if (a > ba) { ba = a; best = p; } }
+  return d3.geoCentroid(best);
+}
+function addPlace(f, kind, name, sub) {
+  if (!f.geometry) return null;
+  const c = largestCentroid(f), o = { name, sub, kind, f, area: d3.geoArea(f), c, p: v3(c[0], c[1]), b: d3.geoBounds(f) };
+  places.push(o); return o;
+}
+const inB = (b, lon, lat) => lat >= b[0][1] - 0.01 && lat <= b[1][1] + 0.01 && (b[0][0] <= b[1][0] ? lon >= b[0][0] - 0.01 && lon <= b[1][0] + 0.01 : lon >= b[0][0] || lon <= b[1][0]);
+let isLand = () => false;
+let countryList = [], stateList = [], countyByState = new Map(), stateName = new Map();
+const US_IDS = new Set(['840', '630', '850', '316', '016', '580']); // drawn from the more detailed US file instead
+function countyName(name, id) {
+  const st = id.slice(0, 2), n = +id;
+  if (st === '02' || st === '11' || (st === '51' && n >= 51500) || n === 29510 || n === 24510 || n === 32510 || /city$/i.test(name)) return name;
+  if (st === '22') return name + ' Parish';
+  return name + ' County';
+}
+function locate(lon, lat) {
+  const out = [];
+  const country = countryList.find(o => inB(o.b, lon, lat) && d3.geoContains(o.f, [lon, lat]));
+  const st = stateList.find(o => inB(o.b, lon, lat) && d3.geoContains(o.f, [lon, lat]));
+  if (st) {
+    const cty = (countyByState.get(st.f.id) || []).find(o => inB(o.b, lon, lat) && d3.geoContains(o.f, [lon, lat]));
+    if (cty) out.push(cty);
+    out.push(st);
+  }
+  if (country) out.push(country); else if (st) out.push({ name: 'United States', kind: 'country' });
+  return out;
+}
+
+// ---------- layers ----------
+const layers = { grid: null, land: null, coast: null, countries: null, usNation: null, states: null, counties: null, sel: null };
+// News pins live in this group (built by buildPins below)
+const pinLayer = new THREE.Group(); pinLayer.renderOrder = 5; globe.add(pinLayer);
+let worldFC = null;
+
+async function getJSON(url, what) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(what + ' did not load');
+  if (!res.body || !res.body.getReader) return res.json();
+  const rd = res.body.getReader(), parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    parts.push(value); n += value.length;
+    loadEl.textContent = `Loading ${what} · ${(n / 1048576).toFixed(1)} MB`;
+  }
+  return JSON.parse(await new Blob(parts).text());
+}
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+
+const HINT = matchMedia('(pointer: coarse)').matches ? 'Drag to spin · pinch to zoom · tap a pin for the story' : 'Drag to spin · scroll to zoom · double-click to dive in · click a pin for the story';
+async function init() {
+  resize(); HOME.alt = view.alt = homeAlt(); placeCamera();
+  $('#info').innerHTML = '<span>' + HINT + '</span>';
+  const world = await getJSON('data/countries-50m.json', 'world map');
+  loadEl.textContent = 'Drawing the mesh…'; await nextFrame();
+  const countriesFC = topojson.feature(world, world.objects.countries); worldFC = countriesFC;
+
+  // land mask (equirectangular raster) decides which mesh triangles are land
+  const W = 2048, H = 1024, mc = document.createElement('canvas'); mc.width = W; mc.height = H;
+  const mx = mc.getContext('2d', { willReadFrequently: true });
+  const proj = d3.geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, H / 2]);
+  mx.fillStyle = '#000'; mx.fillRect(0, 0, W, H); mx.fillStyle = '#fff';
+  mx.beginPath(); d3.geoPath(proj, mx)(countriesFC); mx.fill();
+  const md = mx.getImageData(0, 0, W, H).data;
+  isLand = (lon, lat) => md[(Math.min(H - 1, Math.max(0, Math.floor((90 - lat) / 180 * H))) * W + Math.min(W - 1, Math.max(0, Math.floor((lon + 180) / 360 * W)))) * 4] > 127;
+
+  layers.grid = buildGrid(64, (lo, la) => !isLand(lo, la), hex(0x1d74b0), 0.1, 0.32);
+  layers.land = buildGrid(120, isLand, hex(0x3aa6ea), 0.2, 0.62);
+  globe.add(layers.grid, layers.land);
+  await nextFrame();
+
+  layers.coast = lineLayer(topojson.mesh(world, world.objects.countries, (a, b) => a === b && !US_IDS.has(a.id)), 1.0004, 0x8ff2ff, 1);
+  layers.countries = lineLayer(topojson.mesh(world, world.objects.countries, (a, b) => a !== b && !US_IDS.has(a.id) && !US_IDS.has(b.id)), 1.00038, 0x5ccfff, 0.85);
+  globe.add(layers.coast, layers.countries);
+  for (const f of countriesFC.features) { const o = addPlace(f, 'country', f.properties.name === 'United States of America' ? 'United States' : f.properties.name, ''); if (o) countryList.push(o); }
+
+  loadEl.textContent = ''; loadEl.className = 'side'; dirty = true;
+  requestAnimationFrame(frame);
+  loadNews().then(() => loadArchive()); loadStatsIndex();
+
+  const us = await getJSON('data/counties-10m.json', 'US states and counties');
+  loadEl.textContent = 'Drawing US states and counties…'; await nextFrame();
+  layers.usNation = lineLayer(topojson.mesh(us, us.objects.nation), 1.0004, 0x8ff2ff, 1);
+  layers.states = lineLayer(topojson.mesh(us, us.objects.states, (a, b) => a !== b), 1.00035, 0x4db8ff, 0.6);
+  layers.counties = lineLayer(topojson.mesh(us, us.objects.counties, (a, b) => a !== b && a.id.slice(0, 2) === b.id.slice(0, 2)), 1.0003, 0x2f8fdc, 0);
+  // the US file has the US, Puerto Rico and US island areas: put them back as one land outline
+  globe.add(layers.usNation, layers.states, layers.counties);
+  for (const f of topojson.feature(us, us.objects.states).features) {
+    stateName.set(f.id, f.properties.name);
+    const o = addPlace(f, 'state', f.properties.name, 'United States'); if (o) stateList.push(o);
+  }
+  for (const f of topojson.feature(us, us.objects.counties).features) {
+    const st = f.id.slice(0, 2), o = addPlace(f, 'county', countyName(f.properties.name, f.id), stateName.get(st) || '');
+    if (!o) continue; o.short = f.properties.name;
+    if (!countyByState.has(st)) countyByState.set(st, []);
+    countyByState.get(st).push(o);
+  }
+  sortLabels();
+  loadEl.textContent = ''; dirty = true;
+  if (curOv && curOv.meta.us) paintOverlay();
+}
+
+// ---------- labels (2D overlay, culled to the facing side, no overlaps) ----------
+let labelOrder = [];
+const LSTYLE = {
+  country: { font: '600 13px "Exo 2",sans-serif', fill: '#e2f7ff', glow: 'rgba(40,170,255,.9)', k: 22 },
+  state: { font: '600 12px "Exo 2",sans-serif', fill: '#9fdcff', glow: 'rgba(30,140,255,.8)', k: 15 },
+  county: { font: '400 11px "Exo 2",sans-serif', fill: '#7ec4ee', glow: 'rgba(20,120,230,.8)', k: 17 }
+};
+function sortLabels() { labelOrder = places.slice().sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || b.area - a.area); }
+const tmp = new THREE.Vector3();
+function drawLabels() {
+  lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lab.width, lab.height);
+  if (!$('#lyLabels').checked) return;
+  lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+  const W = innerWidth, H = innerHeight, cam = camera.position, alt = view.alt, boxes = [];
+  const show = { country: $('#lyCountries').checked, state: $('#lyStates').checked, county: $('#lyCounties').checked };
+  let drawn = 0;
+  for (const o of labelOrder) {
+    if (!show[o.kind]) continue;
+    const st = LSTYLE[o.kind];
+    if (Math.sqrt(o.area) * st.k < alt) continue;
+    if (o.kind === 'state' && alt > 1.7) continue;
+    const facing = o.p.dot(cam);
+    if (facing < 1.0005) continue;
+    tmp.copy(o.p).project(camera);
+    const x = (tmp.x + 1) / 2 * W, y = (1 - tmp.y) / 2 * H;
+    if (x < -40 || x > W + 40 || y < -20 || y > H + 20) continue;
+    const text = o.kind === 'county' ? o.short : o.name;
+    lctx.font = st.font;
+    const w = lctx.measureText(text).width + 8, h = 16;
+    const bx = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
+    if (boxes.some(q => bx.x0 < q.x1 && bx.x1 > q.x0 && bx.y0 < q.y1 && bx.y1 > q.y0)) continue;
+    boxes.push(bx);
+    // fade toward the horizon
+    const d = cam.length(), cosH = 1 / d;
+    lctx.globalAlpha = clamp((facing / d - cosH) / (1 - cosH) * 5, 0, 1);
+    lctx.shadowColor = st.glow; lctx.shadowBlur = 7;
+    lctx.fillStyle = st.fill; lctx.fillText(text, x, y);
+    if (++drawn > 260) break;
+  }
+  lctx.globalAlpha = 1; lctx.shadowBlur = 0;
+}
+
+// ---------- per-frame ----------
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (fly) {
+    const t = clamp((now - fly.t0) / fly.dur, 0, 1), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const dir = fly.from.clone().applyQuaternion(new THREE.Quaternion().slerp(fly.q, e));
+    const [lon, lat] = toLL(dir);
+    view.lon = lon; view.lat = lat;
+    view.alt = Math.exp(Math.log(fly.a0) + (Math.log(fly.a1) - Math.log(fly.a0)) * e) * (1 + fly.bump * Math.sin(Math.PI * e));
+    if (t >= 1) fly = null;
+    dirty = true;
+  } else if (!dragging && (Math.abs(vel.lon) > 1e-4 || Math.abs(vel.lat) > 1e-4)) {
+    view.lon += vel.lon * dt * 60; view.lat += vel.lat * dt * 60;
+    const k = Math.pow(0.9, dt * 60); vel.lon *= k; vel.lat *= k; dirty = true;
+  } else if ((spinning || (autoRot && now - idleAt > 2500 && cardClosed())) && !dragging) {
+    view.lon -= 4 * dt; dirty = true;
+  }
+  if (dirty) {
+    placeCamera();
+    const alt = view.alt;
+    if (layers.counties) layers.counties.material.opacity = 0.75 * clamp((0.55 - alt) / 0.35, 0, 1);
+    if (layers.states) layers.states.material.opacity = 0.45 + 0.45 * clamp((1.8 - alt) / 1.4, 0, 1);
+    if (layers.counties) layers.counties.visible = $('#lyCounties').checked && alt < 0.55;
+    if (layers.states) layers.states.visible = $('#lyStates').checked;
+    if (layers.countries) layers.countries.visible = $('#lyCountries').checked;
+    const g = $('#lyGrid').checked; if (layers.grid) { layers.grid.visible = g; layers.land.visible = g; }
+    const ovOn = ovMesh.visible || usOvOn();
+    if (curOv && curOv.meta.us) usLevelCheck(alt);
+    bloom.strength = (0.75 + 0.35 * clamp(alt / 2.5, 0, 1)) * (ovOn ? 0.45 : 1);
+    if (layers.grid) { const m = (0.55 + 0.45 * clamp((2.6 - alt) / 2.2, 0, 1)) * clamp((alt - 0.04) / 0.2, 0.2, 1); layers.grid.material.opacity = m; layers.land.material.opacity = m * (ovOn ? 0.35 : 1); }
+    updatePatch();
+    composer.render();
+    drawLabels();
+    $('#alt').textContent = altText(alt);
+    dirty = false;
+  }
+  requestAnimationFrame(frame);
+}
+// close-zoom detail mesh: a small jittered lattice built around the view centre, rebuilt as you move
+let patch = null;
+function updatePatch() {
+  const alt = view.alt;
+  if (alt > 0.3 || !$('#lyGrid').checked || !layers.grid) { if (patch) patch.visible = false; return; }
+  const c = v3(view.lon, view.lat), s = clamp(alt * 0.09, 0.0006, 0.03);
+  const u = patch && patch.userData;
+  if (!u || Math.abs(Math.log(u.s / s)) > 0.6 || c.angleTo(u.c) > u.ext * 0.35) {
+    if (patch) { globe.remove(patch); patch.geometry.dispose(); }
+    const n = 44, ext = n * s, sk = Math.round(s * 1e6);
+    const ax = Math.abs(c.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const e1 = new THREE.Vector3().crossVectors(ax, c).normalize(), e2 = new THREE.Vector3().crossVectors(c, e1);
+    const side = 2 * n + 1, pts = new Float32Array(side * side * 3), cl = new Float32Array(side * side * 3), q = new THREE.Vector3();
+    const land = hex(0x3aa6ea), sea = hex(0x1d74b0);
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const x = (i + 0.5 * (j & 1) + (hash(i, j, sk, 7) - 0.5) * 0.6) * s, y = (j * 0.866 + (hash(i, j, sk, 13) - 0.5) * 0.5) * s;
+      q.copy(c).addScaledVector(e1, x).addScaledVector(e2, y).normalize();
+      const k = ((j + n) * side + (i + n)) * 3, [lo, la] = toLL(q), L = isLand(lo, la), b = (L ? 0.24 : 0.12) + (L ? 0.4 : 0.18) * clamp(noise(q.x * 40, q.y * 40, q.z * 40), 0, 1), col = L ? land : sea;
+      pts[k] = q.x; pts[k + 1] = q.y; pts[k + 2] = q.z; cl[k] = col[0] * b; cl[k + 1] = col[1] * b; cl[k + 2] = col[2] * b;
+    }
+    const pos = [], col = [], push = (a, b) => { for (const m of [a, b]) { pos.push(pts[m * 3], pts[m * 3 + 1], pts[m * 3 + 2]); col.push(cl[m * 3], cl[m * 3 + 1], cl[m * 3 + 2]); } };
+    const id = (i, j) => (j + n) * side + (i + n);
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      if (i < n) push(id(i, j), id(i + 1, j));
+      if (j < n) { push(id(i, j), id(i, j + 1)); const di = (j & 1) ? i + 1 : i - 1; if (di >= -n && di <= n) push(id(i, j), id(di, j + 1)); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    patch = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    patch.userData = { c, s, ext }; globe.add(patch);
+  }
+  patch.visible = true; patch.material.opacity = clamp((0.3 - alt) / 0.14, 0, 1);
+}
+function altText(a) { const km = a * 6371; return km >= 1000 ? (km / 1000).toFixed(km >= 10000 ? 0 : 1) + 'k km' : Math.round(km) + ' km'; }
+
+function flyTo(lon, lat, alt, dur = 1700) {
+  spinning = false; idleAt = performance.now(); vel = { lon: 0, lat: 0 };
+  const from = v3(view.lon, view.lat), to = v3(lon, lat);
+  const q = new THREE.Quaternion().setFromUnitVectors(from, to), ang = from.angleTo(to);
+  idleAt = performance.now() + dur;
+  fly = { from, q, a0: view.alt, a1: clamp(alt, MIN_ALT, MAX_ALT), bump: Math.min(1.2, ang) * Math.max(0, 1.4 - view.alt) / Math.max(view.alt, alt, 0.2) * 0.5, t0: performance.now(), dur: reduceMotion ? 1 : dur };
+}
+const fitAlt = o => clamp(Math.sqrt(o.area) * (o.kind === 'country' ? 4.2 : 3.6), 0.03, 2.4);
+
+// ---------- selection + hover readout ----------
+let selected = null;
+function select(o) {
+  if (layers.sel) { globe.remove(layers.sel); layers.sel.geometry.dispose(); layers.sel = null; }
+  selected = o;
+  if (o && o.f) { layers.sel = outline(o.f, 1.00045, 0xffffff); layers.sel.renderOrder = 4; globe.add(layers.sel); }
+  dirty = true;
+}
+function describe(list, lon, lat) {
+  const coords = `${Math.abs(lat).toFixed(3)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(3)}°${lon >= 0 ? 'E' : 'W'}`;
+  if (!list.length) return `<b>Open water</b> <span>· ${coords}</span>`;
+  return `<b>${esc(list[0].name)}</b>${list.slice(1).map(o => ' <span>·</span> ' + esc(o.name)).join('')} <span>· ${coords}</span>`;
+}
+const ray = new THREE.Raycaster(), sphere = new THREE.Sphere(new THREE.Vector3(), 1), ndc = new THREE.Vector2();
+function pick(cx, cy) {
+  ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.ray.intersectSphere(sphere, new THREE.Vector3());
+  return hit ? toLL(hit) : null;
+}
+let hoverAt = null, hoverTimer = 0;
+function hover(cx, cy) {
+  hoverAt = [cx, cy];
+  if (hoverTimer) return;
+  hoverTimer = setTimeout(() => {
+    hoverTimer = 0;
+    const near = pinsAt(...hoverAt);
+    canvas.style.cursor = near.length ? 'pointer' : '';
+    if (near.length) { const ev = near[0]; $('#info').innerHTML = `<span class="dot" style="color:${CAT_COL[ev.c]}"></span><b>${esc(ev.t)}</b> <span>· ${esc(placeLine(ev))}</span>`; return; }
+    const ll = pick(...hoverAt);
+    if (!ll) { $('#info').innerHTML = selected ? infoFor(selected) : '<span>' + HINT + '</span>'; return; }
+    const loc = locate(ll[0], ll[1]);
+    $('#info').innerHTML = describe(loc, ll[0], ll[1]) + ovReadout(ll);
+  }, 70);
+}
+function infoFor(o) { return `<b>${esc(o.name)}</b>${o.sub ? ' <span>·</span> ' + esc(o.sub) : ''}`; }
+
+// ---------- input: drag to spin, wheel/pinch to zoom ----------
+const pointers = new Map(); let lastTap = null, dragging = false, downAt = null, pinch0 = 0, alt0 = 0, lastMove = 0;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  spinning = false; idleAt = performance.now(); fly = null; vel = { lon: 0, lat: 0 };
+  if (pointers.size === 1) { dragging = true; downAt = [e.clientX, e.clientY, performance.now()]; canvas.classList.add('drag'); }
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); alt0 = view.alt; }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) { hover(e.clientX, e.clientY); return; }
+  const prev = pointers.get(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch0 > 0) { view.alt = clamp(alt0 * pinch0 / d, MIN_ALT, MAX_ALT); dirty = true; }
+    return;
+  }
+  const k = degPerPx(), dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+  const cosLat = Math.max(0.2, Math.cos(view.lat * D2R));
+  view.lon -= dx * k / cosLat; view.lat += dy * k;
+  const now = performance.now(), f = Math.min(1, 16 / Math.max(1, now - lastMove)); lastMove = now;
+  vel = { lon: -dx * k / cosLat * f, lat: dy * k * f };
+  dirty = true;
+});
+function up(e) {
+  pointers.delete(e.pointerId); idleAt = performance.now();
+  if (pointers.size === 0) {
+    dragging = false; canvas.classList.remove('drag');
+    if (performance.now() - lastMove > 80) vel = { lon: 0, lat: 0 };
+    if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5 && e.type === 'pointerup') {
+      vel = { lon: 0, lat: 0 };
+      const ll = pick(e.clientX, e.clientY), now = performance.now();
+      if (e.pointerType === 'touch' && lastTap && now - lastTap[2] < 320 && Math.hypot(e.clientX - lastTap[0], e.clientY - lastTap[1]) < 30) {
+        lastTap = null; if (ll) flyTo(ll[0], ll[1], view.alt * 0.35, 1100); downAt = null; return;
+      }
+      lastTap = [e.clientX, e.clientY, now];
+      const near = pinsAt(e.clientX, e.clientY);
+      if (near.length) { openCard(near, 0); downAt = null; return; }
+      const stNear = stormsAt(e.clientX, e.clientY);
+      if (stNear) { openStormCard(stNear); downAt = null; return; }
+      if (ll) {
+        const list = locate(ll[0], ll[1]);
+        const pickO = list.find(o => o.f && (o.kind !== 'county' || (view.alt < 0.55 && $('#lyCounties').checked)) && (o.kind !== 'state' || $('#lyStates').checked));
+        select(pickO || null);
+        $('#info').innerHTML = describe(list, ll[0], ll[1]);
+      } else select(null);
+    }
+    downAt = null;
+  }
+  if (pointers.size < 2) pinch0 = 0;
+}
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('pointerleave', () => { if (!pointers.size && selected) $('#info').innerHTML = infoFor(selected); });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault(); spinning = false; idleAt = performance.now(); fly = null;
+  const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  view.alt = clamp(view.alt * Math.exp(d * 0.0016), MIN_ALT, MAX_ALT); dirty = true;
+}, { passive: false });
+canvas.addEventListener('dblclick', e => {
+  const ll = pick(e.clientX, e.clientY);
+  if (ll) flyTo(ll[0], ll[1], view.alt * 0.35, 1100);
+});
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  const k = degPerPx() * 40;
+  const m = { ArrowLeft: [-k, 0], ArrowRight: [k, 0], ArrowUp: [0, k], ArrowDown: [0, -k] }[e.key];
+  if (m) { view.lon += m[0]; view.lat += m[1]; spinning = false; idleAt = performance.now(); dirty = true; e.preventDefault(); }
+  if (e.key === '+' || e.key === '=') zoom(0.6);
+  if (e.key === '-' || e.key === '_') zoom(1 / 0.6);
+});
+function zoom(f) { const ll = [view.lon, view.lat]; flyTo(ll[0], ll[1], view.alt * f, 500); }
+$('#zin').onclick = () => zoom(0.5);
+$('#zout').onclick = () => zoom(2);
+const cardClosed = () => $('#card').hidden;
+$('#rot').setAttribute('aria-pressed', autoRot);
+$('#lyStorms').onchange = () => setStorms($('#lyStorms').checked);
+$('#storm').onclick = () => setStorms(!stormsOn());
+$('#rot').onclick = () => { autoRot = !autoRot; spinning = autoRot; $('#rot').setAttribute('aria-pressed', autoRot); dirty = true; };
+$('#home').onclick = () => { select(null); flyTo(HOME.lon, HOME.lat, homeAlt(), 1600); };
+for (const id of ['lyCountries', 'lyStates', 'lyCounties', 'lyGrid', 'lyLabels', 'lyPins']) $('#' + id).onchange = () => { pinLayer.visible = $('#lyPins').checked; dirty = true; if (typeof renderKeys === 'function') renderKeys(); };
+addEventListener('resize', resize);
+
+// ---------- news pins ----------
+const CAT_COL = { conflict: '#ff4d5e', politics: '#b98bff', disaster: '#ff9a3c', economy: '#ffd23f', tech: '#3dffb0', health: '#ff6fc8', crime: '#f4f4f4', protest: '#c8ff4d', culture: '#6fa8ff' };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let EV = [], CATS = {}, NEWS_DATE = '', pinItems = [], pinSel = null, qWords = [];
+const catOn = {};
+let YMAX = Math.max(new Date().getFullYear(), 2026);
+const mode = { latest: true, year: YMAX, all: false, day: '' };
+let ARC = { days: {} }, ARC_ITEMS = {}, arcMonths = {};
+const evYear = e => +e.d.slice(0, 4);
+const words = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9.]+/).filter(w => w.length >= 2);
+const matches = (hay, ws) => ws.every(w => hay.includes(w));
+function fmtDate(d) {
+  const p = x => x.split('-').map(Number), [a, b] = d.split('/'), A = p(a);
+  if (!b) return `${MON[A[1] - 1]} ${A[2]}, ${A[0]}`;
+  const B = p(b);
+  return A[1] === B[1] ? `${MON[A[1] - 1]} ${A[2]}–${B[2]}, ${A[0]}` : `${MON[A[1] - 1]} ${A[2]} – ${MON[B[1] - 1]} ${B[2]}, ${B[0]}`;
+}
+function placeLine(e) { const out = []; for (const x of [e.co, e.st, e.ci]) if (x && !out.includes(x)) out.push(x); return out.join(' / '); }
+function dateLine(e) {
+  if (e.ts && /^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(e.ts)) {
+    const t = new Date(e.ts.replace('Z', ':00Z'));
+    if (!isNaN(t)) return t.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  }
+  if (e.d.includes('/')) return fmtDate(e.d) + ' · exact day not confirmed';
+  return fmtDate(e.d) + (e.k === 'news' ? ' · time not reported' : '');
+}
+let newsStamp = '';
+async function loadNews(refresh) {
+  try {
+    const d = await (await fetch('data/events.json', { cache: refresh ? 'no-cache' : 'default' })).json();
+    const stamp = String(d.updated || '') + '|' + d.items.length;
+    if (refresh && stamp === newsStamp) return;
+    newsStamp = stamp;
+    const selId = pinSel && pinSel.id;
+    CATS = d.cats; NEWS_DATE = d.updated;
+    if (d.by !== 'crawler') $('#aboutHow').textContent = "Claude gathers each batch from several news outlets, sorts every incident into a category, writes a short summary and places it on the map. Each card names the outlets it came from. The page can't search the web itself, so the news stays as it is until the next refresh.";
+    EV = d.items.map(e => ({ ...e, p: v3(e.lo, e.la, 1.004), hay: words([e.t, e.s, e.co, e.st, e.ci, e.tg, d.cats[e.c], e.src, e.d.slice(0, 4)].join(' ')).join(' ') }));
+    for (const c in CATS) if (!(c in catOn)) catOn[c] = true;
+    if (selId) pinSel = EV.find(e => e.id === selId) || null;
+    const nd = EV.filter(e => e.k === 'news').map(e => e.d.split('/')).flat().sort();
+    NEWS_DATE = nd.length ? fmtDate(nd[0] === nd[nd.length - 1] ? nd[0] : nd[0] + '/' + nd[nd.length - 1]) : '';
+    $('#aboutNews').textContent = `${EV.filter(e => e.k === 'news').length} incidents from ${NEWS_DATE}, plus ${EV.filter(e => e.k !== 'news').length} past events from 1990 to ${Math.max(...EV.filter(e => e.k !== 'news').map(evYear))}.`;
+    setYmax(Math.max(...EV.map(evYear)));
+    buildCats(); buildDays(); refreshPins();
+    if (selId && pinSel && !$('#card').hidden) openCard([pinSel], 0);
+  } catch (err) { if (!refresh) $('#tlab').textContent = 'The news could not load.'; }
+}
+// pick up the crawler's new runs while the page stays open
+setInterval(() => { if (!document.hidden) { loadNews(true); loadArchive(true); if (typeof refreshStorms === 'function') refreshStorms(); } }, 20 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (window.__lastNewsCheck || 0) > 20 * 60 * 1000) { window.__lastNewsCheck = Date.now(); loadNews(true); loadArchive(true); if (typeof refreshStorms === 'function') refreshStorms(); } });
+const onDay = (e, d) => { const [a, b] = e.d.split('/'); return a <= d && d <= (b || a); };
+function visibleEvents() {
+  const day = !mode.all && mode.latest && mode.day;
+  const pool = day ? EV.filter(e => e.k === 'news' && onDay(e, day)).concat((ARC_ITEMS[day.slice(0, 7)] || []).filter(e => onDay(e, day) && !EV.some(x => x.id === e.id))) : EV;
+  return pool.filter(e => catOn[e.c] && (mode.all || day || (mode.latest ? e.k === 'news' : evYear(e) === mode.year)) && (!qWords.length || matches(e.hay, qWords)));
+}
+// ---------- news days ----------
+function newsDays() {
+  const days = {};
+  for (const e of EV) if (e.k === 'news') { const [a, b] = e.d.split('/'); let d = new Date(a + 'T12:00Z'); const end = new Date((b || a) + 'T12:00Z'); for (let i = 0; d <= end && i < 10; i++, d = new Date(d.getTime() + 864e5)) { const k = d.toISOString().slice(0, 10); days[k] = (days[k] || 0) + 1; } }
+  for (const k in ARC.days || {}) if (/^\d{4}-\d\d-\d\d$/.test(k) && !(k in days)) days[k] = +ARC.days[k] || 0;
+  return Object.keys(days).sort().reverse().map(k => [k, days[k]]);
+}
+function buildDays() {
+  const sel = $('#tday'), list = newsDays();
+  if (mode.day && !list.some(([k]) => k === mode.day)) mode.day = '';
+  sel.innerHTML = '<option value="">All recent days</option>' + list.map(([k, n]) => `<option value="${k}">${esc(fmtDate(k).replace(/, \d{4}$/, k.slice(0, 4) == new Date().getFullYear() ? '' : ', ' + k.slice(0, 4)))} · ${n}</option>`).join('');
+  sel.value = mode.day;
+}
+async function loadArchive(refresh) {
+  try {
+    const r = await fetch('data/news-archive/index.json', { cache: refresh ? 'no-cache' : 'default' });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d || typeof d.days !== 'object') return;
+    ARC = d; if (refresh) arcMonths = {};
+    buildDays();
+  } catch (e) { }
+}
+async function loadArcMonth(m) {
+  if (arcMonths[m] || !/^\d{4}-\d\d$/.test(m)) return;
+  arcMonths[m] = true;
+  try {
+    const r = await fetch(`data/news-archive/${m}.json`, { cache: 'no-cache' });
+    if (!r.ok) return;
+    const d = await r.json();
+    ARC_ITEMS[m] = (d.items || []).filter(e => e && e.k === 'news' && CATS[e.c] && typeof e.d === 'string' && isFinite(e.la) && isFinite(e.lo)).map(e => ({ ...e, p: v3(e.lo, e.la, 1.004), hay: words([e.t, e.s, e.co, e.st, e.ci, e.tg, CATS[e.c], e.src, e.d.slice(0, 4)].join(' ')).join(' ') }));
+  } catch (e) { arcMonths[m] = false; }
+}
+async function setDay(d) {
+  mode.day = d; $('#tday').value = d;
+  $('#tallc').checked = false; mode.all = false; setLatest(true);
+  if (d && !EV.some(e => e.k === 'news' && onDay(e, d))) { $('#tlab').textContent = 'Loading that day…'; await loadArcMonth(d.slice(0, 7)); if (mode.day !== d) return; }
+  refreshPins(); paintOverlay();
+}
+$('#tday').onchange = () => setDay($('#tday').value);
+function buildPins() {
+  for (const c of [...pinLayer.children]) { pinLayer.remove(c); c.geometry.dispose(); }
+  pinItems = visibleEvents();
+  if (!pinItems.length) { dirty = true; return; }
+  const n = pinItems.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), sp = [], sc = [];
+  pinItems.forEach((e, i) => {
+    const c = new THREE.Color(CAT_COL[e.c]), sel = pinSel === e;
+    pos.set([e.p.x, e.p.y, e.p.z], i * 3); col.set([c.r, c.g, c.b], i * 3); size[i] = sel ? 17 : 10;
+    const a = v3(e.lo, e.la, 1.0002), b = v3(e.lo, e.la, sel ? 1.03 : 1.016);
+    sp.push(a.x, a.y, a.z, b.x, b.y, b.z); sc.push(c.r * .25, c.g * .25, c.b * .25, c.r, c.g, c.b);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('pcol', new THREE.BufferAttribute(col, 3)); g.setAttribute('psize', new THREE.BufferAttribute(size, 1));
+  const pts = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec3 pcol;attribute float psize;varying vec3 vC;void main(){vC=pcol;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=psize*${dpr.toFixed(2)};}`,
+    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;float core=smoothstep(.24,.14,r);float glow=smoothstep(.5,.1,r)*.6;gl_FragColor=vec4(vC*(core+glow)+vec3(core*.45),1.);}'
+  }));
+  pts.renderOrder = 6;
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+  const spikes = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  spikes.renderOrder = 5;
+  pinLayer.add(spikes, pts); dirty = true;
+}
+function pinsAt(cx, cy) {
+  if (!$('#lyPins').checked || !pinItems.length) return [];
+  const cam = camera.position, out = [];
+  for (const e of pinItems) {
+    if (e.p.dot(cam) < 1.01) continue;
+    tmp.copy(e.p).project(camera);
+    const d = Math.hypot((tmp.x + 1) / 2 * innerWidth - cx, (1 - tmp.y) / 2 * innerHeight - cy);
+    if (d < 13) out.push([d, e]);
+  }
+  return out.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+let cardList = [], cardIdx = 0;
+function readMore(e) {
+  const q = enc => 'https://news.google.com/search?q=' + encodeURIComponent(enc);
+  let links;
+  const own = Array.isArray(e.ln) ? e.ln.filter(l => Array.isArray(l) && typeof l[1] === 'string' && /^https:\/\/[^\s"'<>]+$/.test(l[1])) : [];
+  if (e.k === 'news' && own.length) {
+    links = own.slice(0, 6).map(([o, u]) => [String(o), u]);
+    links.push(['All coverage', q(e.t)]);
+  } else if (e.k === 'news') {
+    const outs = e.src.split(/,\s*/).filter(Boolean);
+    links = outs.map(o => [o, q(e.t + ' ' + o)]);
+    links.push(['All coverage', q(e.t)]);
+  } else {
+    const y = evYear(e);
+    links = [[y + ' on Wikipedia', 'https://en.wikipedia.org/wiki/' + y],
+             ['Search Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(e.t)],
+             ['News archive', q(e.t + ' ' + y)]];
+  }
+  return `<div class="rm"><b>Read more</b><ul>${links.map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a></li>`).join('')}</ul></div>`;
+}
+function openCard(list, i) {
+  cardList = list; cardIdx = i; const e = list[i]; pinSel = e; buildPins(); if (stormSel) { stormSel = null; buildStorms(); }
+  const card = $('#card');
+  card.innerHTML = `<button class="ib x" aria-label="Close story">&#10005;</button>
+    <h2>${esc(e.t)}</h2>
+    <div class="pl">${esc(placeLine(e))}</div>
+    <div class="dt">${esc(dateLine(e))}</div>
+    <p>${esc(e.s)}</p>
+    <div class="meta"><span><span class="dot" style="color:${CAT_COL[e.c]}"></span>${esc(CATS[e.c] || '')}</span><span>Source: ${esc(e.src)}</span></div>
+    ${readMore(e)}
+    <div class="pg">${list.length > 1 ? `<button class="lk" data-d="-1">Previous</button><span>${i + 1} of ${list.length} here</span><button class="lk" data-d="1">Next</button>` : ''}</div>`;
+  card.hidden = false; requestAnimationFrame(fitSide);
+  card.querySelector('.x').onclick = closeCard;
+  card.querySelectorAll('.pg button').forEach(b => b.onclick = () => openCard(cardList, (cardIdx + +b.dataset.d + cardList.length) % cardList.length));
+}
+function closeCard() { $('#card').hidden = true; pinSel = null; buildPins(); if (stormSel) { stormSel = null; buildStorms(); } fitSide(); }
+// keep the color key column clear of the story card on wide screens
+function fitSide() {
+  const rs = $('#rside'), card = $('#card');
+  if (card.hidden || innerWidth <= 600) { rs.style.maxHeight = ''; return; }
+  const top = card.getBoundingClientRect().bottom + 10, bottom = parseFloat(getComputedStyle(rs).bottom) || 0;
+  rs.style.maxHeight = Math.max(120, innerHeight - top - bottom) + 'px';
+}
+addEventListener('resize', fitSide);
+function goEvent(e) {
+  if (!visibleEvents().includes(e)) {
+    if (e.k === 'news') setLatest(true); else setYear(evYear(e));
+    if (!catOn[e.c]) { catOn[e.c] = true; buildCats(); }
+    if (qWords.length && !matches(e.hay, qWords)) clearFilter();
+    refreshPins();
+  }
+  spinning = false; idleAt = performance.now();
+  flyTo(e.lo, e.la, Math.min(Math.max(view.alt, 0.5), 1.1), 1500);
+  openCard([e], 0);
+}
+function buildCats() {
+  const cnt = {}; for (const e of EV) cnt[e.c] = (cnt[e.c] || 0) + 1;
+  $('#cats').innerHTML = Object.keys(CATS).map(c => `<label><input type="checkbox" data-c="${c}" ${catOn[c] ? 'checked' : ''}><span class="dot" style="color:${CAT_COL[c]}"></span>${esc(CATS[c])}<small>${cnt[c] || 0}</small></label>`).join('');
+  $('#cats').querySelectorAll('input').forEach(i => i.onchange = () => { catOn[i.dataset.c] = i.checked; refreshPins(); });
+}
+function refreshPins() {
+  if (pinSel && !visibleEvents().includes(pinSel)) { pinSel = null; $('#card').hidden = true; fitSide(); }
+  if (stormSel && !visibleStorms().includes(stormSel)) { stormSel = null; $('#card').hidden = true; fitSide(); }
+  buildPins(); buildStorms(); renderFeed(); updateTimeLabel(); updateFilt(); renderKeys();
+}
+function renderFeed() {
+  const fq = words($('#feedQ').value);
+  const list = pinItems.filter(e => !fq.length || matches(e.hay, fq)).slice().sort((a, b) => b.d.localeCompare(a.d));
+  $('#feed').innerHTML = list.length ? list.map(e => `<li><button class="nm" data-id="${e.id}"><span class="dot" style="color:${CAT_COL[e.c]}"></span><span>${esc(e.t)}<small>${esc(placeLine(e))} · ${esc(fmtDate(e.d))}</small></span></button></li>`).join('') : '<li><p>No incidents match. Try another year or turn on more categories.</p></li>';
+}
+$('#feed').addEventListener('click', ev => { const b = ev.target.closest('button[data-id]'); if (b) { const e = EV.find(x => x.id === b.dataset.id); if (e) { if (innerWidth < 700) toggleMenu(false); goEvent(e); } } });
+$('#feedQ').addEventListener('input', renderFeed);
+function updateFilt() {
+  const f = $('#filt');
+  if (!qWords.length) { f.innerHTML = ''; return; }
+  const other = EV.filter(e => catOn[e.c] && matches(e.hay, qWords)).length - pinItems.length;
+  f.innerHTML = `Pins matching “${esc(qWords.join(' '))}”: ${pinItems.length}${other > 0 && !mode.all ? ` · ${other} more in other years <button class="lk" id="fAll">Show all years</button>` : ''} <button class="lk" id="fClr">Clear</button>`;
+  $('#fClr').onclick = () => { q.value = ''; clearFilter(); runSearch(); refreshPins(); };
+  const fa = $('#fAll'); if (fa) fa.onclick = () => { $('#tallc').checked = true; mode.all = true; refreshPins(); };
+}
+function clearFilter() { qWords = []; }
+
+// ---------- storm tracks ----------
+const STORM_COL = ['#7f9cc0', '#3fd8ff', '#ffe14d', '#ffb03b', '#ff7a2e', '#ff3b4f', '#ff4dff'];
+const STORM_NAME = ['Tropical depression', 'Tropical storm', 'Category 1', 'Category 2', 'Category 3', 'Category 4', 'Category 5'];
+const stormCat = kt => kt < 34 ? -1 : kt < 64 ? 0 : kt < 83 ? 1 : kt < 96 ? 2 : kt < 113 ? 3 : kt < 137 ? 4 : 5;
+const stormLayer = new THREE.Group(); stormLayer.renderOrder = 4; stormLayer.visible = false; globe.add(stormLayer);
+let STORMS = null, stormItems = [], stormSel = null, stormNow = [], stormLoading = null;
+function stormsOn() { return $('#lyStorms').checked; }
+function loadStorms() {
+  if (stormLoading) return stormLoading;
+  stormLoading = fetch('data/storms.json').then(r => { if (!r.ok) throw new Error('storms'); return r.json(); }).then(d => {
+    for (const st of d.storms) {
+      st.hay = words([st.n, st.y, (d.basins || {})[st.b] || ''].join(' ')).join(' ');
+      let pk = st.p[0]; for (const q of st.p) if (q[2] > pk[2]) pk = q;
+      st.pk = pk; st.pts = st.p.map(q => v3(q[1], q[0], 1.0042));
+    }
+    STORMS = d;
+    stormNow = (d.now || []).filter(x => isFinite(x.la) && isFinite(x.lo) && isFinite(x.w));
+    const last = d.storms.reduce((m, st) => st.e > m ? st.e : m, '');
+    $('#aboutStorms').textContent += ` The archive has ${d.storms.length.toLocaleString()} storms from 1990 to ${fmtDate(last)}` + (d.archive_checked ? ', and the news crawler adds new storms and current positions on each run.' : '. Newer storms arrive once the news crawler runs on GitHub.');
+    buildStorms(); updateTimeLabel(); renderKeys();
+  }).catch(() => { stormLoading = null; $('#stormKey').innerHTML = '<p class="kn">Storm tracks could not load.</p>'; });
+  return stormLoading;
+}
+async function refreshStorms() {
+  if (!STORMS) return;
+  try {
+    const d = await (await fetch('data/storms.json', { cache: 'no-cache' })).json();
+    if (d.updated === STORMS.updated) return;
+    const selId = stormSel && stormSel.id;
+    for (const st of d.storms) {
+      st.hay = words([st.n, st.y, (d.basins || {})[st.b] || ''].join(' ')).join(' ');
+      let pk = st.p[0]; for (const q of st.p) if (q[2] > pk[2]) pk = q;
+      st.pk = pk; st.pts = st.p.map(q => v3(q[1], q[0], 1.0042));
+    }
+    STORMS = d; stormNow = (d.now || []).filter(x => isFinite(x.la) && isFinite(x.lo) && isFinite(x.w));
+    stormSel = selId ? d.storms.find(st => st.id === selId) || null : null;
+    buildStorms(); updateTimeLabel(); renderKeys();
+  } catch (e) { }
+}
+function visibleStorms() {
+  if (!STORMS) return [];
+  if (mode.all) return STORMS.storms;
+  if (mode.latest) return STORMS.storms.filter(st => st.a);
+  return STORMS.storms.filter(st => st.y === mode.year);
+}
+function buildStorms() {
+  for (const c of [...stormLayer.children]) { stormLayer.remove(c); c.geometry.dispose(); }
+  stormLayer.visible = stormsOn();
+  if (!stormsOn() || !STORMS) { stormItems = []; dirty = true; return; }
+  stormItems = visibleStorms();
+  const dim = 1, pos = [], col = [], hp = [], hc = [], dp = [], dc = [], ds = [];
+  const cc = STORM_COL.map(h => new THREE.Color(h));
+  for (const st of stormItems) {
+    const sel = st === stormSel, P = st.pts;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const c = cc[stormCat(Math.max(st.p[i][2], st.p[i + 1][2])) + 1], a = P[i], b = P[i + 1];
+      if (sel) { hp.push(a.x * 1.0006, a.y * 1.0006, a.z * 1.0006, b.x * 1.0006, b.y * 1.0006, b.z * 1.0006); hc.push(1, 1, 1, 1, 1, 1); }
+      pos.push(a.x, a.y, a.z, b.x, b.y, b.z); col.push(c.r * dim, c.g * dim, c.b * dim, c.r * dim, c.g * dim, c.b * dim);
+    }
+    if (st.a || sel) { const e = P[P.length - 1], c = cc[stormCat(st.p[st.p.length - 1][2]) + 1]; dp.push(e.x, e.y, e.z); dc.push(c.r, c.g, c.b); ds.push(sel ? 15 : 12); }
+  }
+  if (mode.latest) for (const x of stormNow) { const e = v3(x.lo, x.la, 1.0042), c = cc[stormCat(x.w) + 1]; dp.push(e.x, e.y, e.z); dc.push(c.r, c.g, c.b); ds.push(13); }
+  const seg = (P, C, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: op, depthWrite: false, blending: mode.all && op < 1 ? THREE.NormalBlending : THREE.AdditiveBlending })); m.renderOrder = 4; return m; };
+  if (pos.length) stormLayer.add(seg(pos, col, mode.all ? 0.22 : stormSel ? 0.55 : 0.9));
+  if (hp.length) stormLayer.add(seg(hp, hc, 1));
+  if (dp.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); g.setAttribute('pcol', new THREE.Float32BufferAttribute(dc, 3)); g.setAttribute('psize', new THREE.Float32BufferAttribute(ds, 1));
+    const pts = new THREE.Points(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute vec3 pcol;attribute float psize;varying vec3 vC;void main(){vC=pcol;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=psize*${dpr.toFixed(2)};}`,
+      fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;float ring=smoothstep(.5,.38,r)*smoothstep(.22,.32,r);float core=smoothstep(.16,.08,r);gl_FragColor=vec4(vC*(ring+core),1.);}'
+    }));
+    pts.renderOrder = 6; stormLayer.add(pts);
+  }
+  dirty = true;
+}
+function stormsAt(cx, cy) {
+  if (!stormsOn() || !stormItems.length) return null;
+  const cam = camera.position; let best = null, bd = 11;
+  for (const st of stormItems) for (const p of st.pts) {
+    if (p.dot(cam) < 1.01) continue;
+    tmp.copy(p).project(camera);
+    const d = Math.hypot((tmp.x + 1) / 2 * innerWidth - cx, (1 - tmp.y) / 2 * innerHeight - cy);
+    if (d < bd) { bd = d; best = st; }
+  }
+  return best;
+}
+const unnamed = st => !st.n || /^unnamed/i.test(st.n);
+function stormTitle(st) {
+  if (unnamed(st)) return 'Unnamed storm (' + st.y + ')';
+  const kind = st.c >= 1 ? (st.b === 'NA' || st.b === 'EP' ? 'Hurricane' : st.b === 'WP' ? 'Typhoon' : 'Cyclone') : st.c === 0 ? 'Tropical Storm' : 'Tropical Depression';
+  return kind + ' ' + st.n + ' (' + st.y + ')';
+}
+function openStormCard(st) {
+  pinSel = null; buildPins(); stormSel = st; buildStorms();
+  const basin = (STORMS.basins || {})[st.b] || 'Unknown basin', kmh = Math.round(st.w * 1.852), mph = Math.round(st.w * 1.15078);
+  const links = !unnamed(st) ? [['Search Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(st.n + ' ' + st.y + ' storm')], ['News archive', 'https://news.google.com/search?q=' + encodeURIComponent(st.n + ' storm ' + st.y)]]
+    : [[st.y + ' season on Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(st.y + ' ' + basin + ' season')]];
+  const card = $('#card');
+  card.innerHTML = `<button class="ib x" aria-label="Close storm">&#10005;</button>
+    <h2>${esc(stormTitle(st))}</h2>
+    <div class="pl">${esc(basin)}</div>
+    <div class="dt">${esc(fmtDate(st.s === st.e ? st.s : st.s + '/' + st.e))}${st.a ? ' · active' : ''}</div>
+    <p>Peak strength: ${esc(STORM_NAME[st.c + 1])}, with winds of ${st.w} knots (${kmh} km/h, ${mph} mph). The track is colored by its strength along the way.</p>
+    <div class="meta"><span><span class="dot" style="color:${STORM_COL[st.c + 1]}"></span>${esc(STORM_NAME[st.c + 1])}</span><span>Source: IBTrACS (NOAA)</span></div>
+    <div class="rm"><b>Read more</b><ul>${links.map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a></li>`).join('')}</ul></div>`;
+  card.hidden = false; requestAnimationFrame(fitSide);
+  card.querySelector('.x').onclick = closeCard;
+}
+function setStorms(on) {
+  $('#lyStorms').checked = on; $('#storm').setAttribute('aria-pressed', on);
+  ui.storm = on; saveUI();
+  if (!on && stormSel) { stormSel = null; $('#card').hidden = true; fitSide(); }
+  if (on && !STORMS) loadStorms();
+  buildStorms(); updateTimeLabel(); renderKeys();
+}
+function goStorm(st) {
+  if (!stormsOn()) setStorms(true);
+  if (!visibleStorms().includes(st)) { $('#tallc').checked = false; mode.all = false; if (st.a) setLatest(true); else setYear(Math.min(YMAX, st.y)); refreshPins(); paintOverlay(); }
+  spinning = false; idleAt = performance.now();
+  flyTo(st.pk[1], st.pk[0], Math.min(Math.max(view.alt, 0.8), 1.6), 1500);
+  openStormCard(st);
+}
+
+// ---------- timeline ----------
+const tyear = $('#tyear');
+tyear.max = YMAX; tyear.value = YMAX;
+function setLatest(on) { mode.latest = on; $('#tlatest').setAttribute('aria-pressed', on); if (on) { mode.year = YMAX; tyear.value = YMAX; } }
+function setYmax(y) { if (!(y > YMAX)) return; const was = mode.latest; YMAX = y; tyear.max = y; if (was) { mode.year = y; tyear.value = y; } }
+function setYear(y) { mode.year = y; tyear.value = y; setLatest(false); mode.day = ''; const td = $('#tday'); if (td) td.value = ''; }
+function updateTimeLabel() {
+  const n = pinItems.length, lab = $('#tlab');
+  const ns = stormsOn() && STORMS ? stormItems.length : -1;
+  const ov = (ns >= 0 ? ` · ${ns} ${ns === 1 ? 'storm' : 'storms'}` : '') + (curOv ? ` · map shows ${curOv.yearNote}` : '');
+  if (mode.all) lab.innerHTML = `<b>All years</b>${n} ${n === 1 ? "pin" : "pins"}${ov}`;
+  else if (mode.latest && mode.day) lab.innerHTML = `<b>${esc(fmtDate(mode.day))}</b>${n} ${n === 1 ? "pin" : "pins"}${ov}`;
+  else if (mode.latest) lab.innerHTML = `<b>Latest news</b>${esc(NEWS_DATE)} · ${n} ${n === 1 ? "pin" : "pins"}${ov}`;
+  else lab.innerHTML = `<b>${mode.year}</b>${n ? n + (n === 1 ? ' event' : ' events') : (mode.year < 1990 ? 'no events stored before 1990' : 'no events')}${ov}`;
+  if (typeof syncTimeIcon === 'function') syncTimeIcon();
+}
+tyear.addEventListener('input', () => { setYear(+tyear.value); refreshPins(); paintOverlay(); });
+$('#tlatest').onclick = () => { setDay(''); };
+$('#tallc').onchange = () => { mode.all = $('#tallc').checked; refreshPins(); };
+let playT = 0;
+$('#tplay').onclick = () => {
+  if (playT) { clearInterval(playT); playT = 0; $('#tplay').innerHTML = '&#9654;'; $('#tplay').setAttribute('aria-label', 'Play through the years'); return; }
+  if (mode.latest || mode.year >= YMAX) setYear(curOv ? Math.max(1990, curOv.meta.y0) : 2020); else setYear(mode.year);
+  refreshPins(); paintOverlay();
+  $('#tplay').innerHTML = '&#10074;&#10074;'; $('#tplay').setAttribute('aria-label', 'Pause');
+  playT = setInterval(() => {
+    if (mode.year >= YMAX) { $('#tplay').click(); return; }
+    setYear(mode.year + 1); refreshPins(); paintOverlay();
+  }, 900);
+};
+
+// ---------- statistics overlays ----------
+let STATS = null, curOv = null, favs;
+const chunks = {};
+const DEF_FAVS = ['g_total_population_with_projections', 'g_income_per_person_with_projections', 'g_life_expectancy_female', 'o_co2_per_capita', 'g_internet_users', 'g_literacy_rate_adult_total_percent_of_people_ages_15_and_above', 'g_murder_per_100000_people', 'g_aged_15plus_unemployment_rate_percent', 'u_el_margin', 'u_unemp'];
+try { favs = JSON.parse(localStorage.getItem('globe.favs') || 'null'); } catch (e) { favs = null; }
+if (!Array.isArray(favs)) favs = DEF_FAVS.slice();
+function saveFavs() { try { localStorage.setItem('globe.favs', JSON.stringify(favs)); } catch (e) { } }
+const PAL = ['#2b46d8', '#2f86ff', '#24c6d4', '#5fe08a', '#e8e15a', '#ff9d3a', '#ff4b4b'];
+const ovCanvas = document.createElement('canvas'); ovCanvas.width = 2048; ovCanvas.height = 1024;
+const ovTex = new THREE.CanvasTexture(ovCanvas);
+ovTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+const ovMesh = new THREE.Mesh(new THREE.SphereGeometry(0.9985, 192, 96), new THREE.MeshBasicMaterial({ map: ovTex, transparent: true, opacity: 0.55, depthWrite: false }));
+ovMesh.visible = false; ovMesh.renderOrder = 1; globe.add(ovMesh);
+async function loadStatsIndex() {
+  try {
+    STATS = await (await fetch('data/stats/index.json')).json();
+    let usN = 0;
+    try {
+      const us = await (await fetch('data/usstats/index.json')).json();
+      for (const m of us.list) { m.us = true; m.name += ' (US)'; m.cat = 'US ' + m.cat.toLowerCase(); m.hay0 = 'us usa united states america state states county counties'; STATS.list.push(m); usN++; }
+    } catch (e) { }
+    STATS.byId = new Map(STATS.list.map(m => [m.id, m]));
+    for (const m of STATS.list) m.hay = words(m.name + ' ' + m.cat + ' ' + m.src + ' ' + (m.hay0 || '') + ' ' + (m.note || '')).join(' ');
+    favs = favs.filter(id => STATS.byId.has(id));
+    const srcs = new Set(STATS.list.map(m => m.src.split(',').pop().trim()));
+    $('#aboutStats').textContent = `${STATS.list.length - usN} country statistics from public surveys and records, gathered by Gapminder and Our World in Data from sources such as the World Bank, the UN, WHO, ILO, UNESCO and IHME, years ${STATS.y0}–${STATS.y1}. Plus ${usN} US state and county statistics: unemployment and income from USDA ERS (BLS and Census figures), population from Census Bureau estimates, Census survey figures from the CDC Social Vulnerability Index, county election results, and household debt from the Urban Institute. Connecticut counties are missing in recent years because the state replaced counties with planning regions.`;
+    renderOvSelect(); renderOvList();
+  } catch (err) { $('#ovCount').textContent = 'The statistics could not load.'; }
+}
+function renderOvSelect() {
+  const sel = $('#ovSel'), cur = curOv ? curOv.meta.id : '';
+  const ids = favs.slice(); if (cur && !ids.includes(cur)) ids.unshift(cur);
+  sel.innerHTML = '<option value="">None</option>' + ids.map(id => { const m = STATS.byId.get(id); return `<option value="${id}">${favs.includes(id) ? '★ ' : ''}${esc(m.name)}</option>`; }).join('') + '<option value="__more">More overlays…</option>';
+  sel.value = cur;
+}
+$('#ovSel').onchange = () => {
+  const v = $('#ovSel').value;
+  if (v === '__more') { $('#ovSel').value = curOv ? curOv.meta.id : ''; toggleMenu(true, 'ov'); setTimeout(() => $('#ovQ').focus(), 250); return; }
+  setOverlay(v || null);
+};
+function renderOvList() {
+  if (!STATS) return;
+  const ws = words($('#ovQ').value);
+  const list = STATS.list.filter(m => !ws.length || matches(m.hay, ws));
+  list.sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name));
+  $('#ovCount').textContent = `${list.length} of ${STATS.list.length} statistics`;
+  let html = '', lastCat = null, inFav = true;
+  for (const m of list) {
+    const fav = favs.includes(m.id);
+    if (fav && lastCat === null) { html += '<li><h3>Favorites</h3></li>'; lastCat = '★'; }
+    if (!fav && m.cat !== lastCat) { html += `<li><h3>${esc(m.cat)}</h3></li>`; lastCat = m.cat; }
+    html += `<li class="${curOv && curOv.meta.id === m.id ? 'on' : ''}"><button class="star" data-s="${m.id}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from' : 'Add to'} favorites: ${esc(m.name)}">★</button><button class="nm" data-o="${m.id}"><span>${esc(m.name)}<small>${m.y0 === m.y1 ? m.y1 : m.y0 + '–' + m.y1} · ${esc(m.src)}</small></span></button></li>`;
+  }
+  $('#ovList').innerHTML = html || '<li><p>No statistic matches. Try a broader word.</p></li>';
+}
+$('#ovQ').addEventListener('input', renderOvList);
+$('#ovList').addEventListener('click', ev => {
+  const s = ev.target.closest('button[data-s]'), o = ev.target.closest('button[data-o]');
+  if (s) { const id = s.dataset.s; favs = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id]; saveFavs(); renderOvSelect(); renderOvList(); }
+  if (o) { setOverlay(curOv && curOv.meta.id === o.dataset.o ? null : o.dataset.o); if (innerWidth < 700) toggleMenu(false); }
+});
+async function setOverlay(id) {
+  if (!id) { curOv = null; paintOverlay(); renderOvSelect(); renderOvList(); updateTimeLabel(); return; }
+  const meta = STATS.byId.get(id), key = (meta.us ? 'us/' : '') + meta.f;
+  if (!chunks[key]) {
+    $('#legend').innerHTML = `<span class="t">Loading ${esc(meta.name)}…</span>`;
+    try { chunks[key] = await (await fetch((meta.us ? 'data/usstats/' : 'data/stats/') + meta.f)).json(); }
+    catch (e) { $('#legend').innerHTML = '<span class="t">That statistic could not load.</span>'; return; }
+  }
+  curOv = { meta, data: meta.us ? chunks[key] : chunks[key][id], vals: new Map(), yearNote: '' };
+  renderOvSelect(); renderOvList(); paintOverlay();
+}
+function valAt(arr, y, back) {
+  if (!arr) return null;
+  for (let k = 0; k <= back; k++) { const i = y - k - STATS.y0; if (i >= 0 && i < arr.length && arr[i] != null) return [arr[i], y - k]; }
+  return null;
+}
+function fmtNum(v, unit) {
+  const a = Math.abs(v); let t;
+  if (a >= 1e12) t = (v / 1e12).toFixed(1) + 'T'; else if (a >= 1e9) t = (v / 1e9).toFixed(1) + 'B'; else if (a >= 1e6) t = (v / 1e6).toFixed(1) + 'M';
+  else if (a >= 1e4) t = Math.round(v / 1e3) + 'k'; else if (a >= 100) t = Math.round(v).toLocaleString(); else if (a >= 10) t = v.toFixed(1); else t = String(+v.toPrecision(3));
+  if (unit === 'points') return Math.abs(v) < 0.05 ? 'Even' : (v > 0 ? 'R+' : 'D+') + Math.abs(v).toFixed(1);
+  if (unit === 'dollars') return (v < 0 ? '-$' : '$') + t.replace('-', '');
+  return t + (unit === 'percent' ? '%' : '');
+}
+function paintOverlay() {
+  if (curOv && curOv.meta.us) { ovMesh.visible = false; paintUS(); return; }
+  clearUS();
+  const ctx = ovCanvas.getContext('2d');
+  ctx.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
+  if (!curOv || !worldFC) { ovMesh.visible = false; $('#legend').innerHTML = ''; dirty = true; updateTimeLabel(); return; }
+  const m = curOv.meta, target = mode.latest ? Math.min(STATS.y1, m.y1) : mode.year, back = mode.latest ? 10 : 4;
+  const vals = new Map(), years = [];
+  for (const f of worldFC.features) { const r = valAt(curOv.data[f.id], target, back); if (r) { vals.set(f.id, r); years.push(r[1]); } }
+  curOv.vals = vals;
+  if (!vals.size) {
+    ovMesh.visible = false; curOv.yearNote = `no ${m.name.toLowerCase()} data`;
+    $('#legend').innerHTML = `<span class="t">${esc(m.name)}</span><br>No figures for ${target}. This statistic covers ${m.y0}–${m.y1}.`;
+    dirty = true; updateTimeLabel(); return;
+  }
+  const sorted = [...vals.values()].map(r => r[0]).sort((a, b) => a - b), n = PAL.length;
+  const brk = []; for (let i = 1; i < n; i++) brk.push(d3.quantileSorted(sorted, i / n));
+  const colorOf = v => { let i = 0; while (i < brk.length && v > brk[i]) i++; return PAL[i]; };
+  const proj = d3.geoEquirectangular().scale(ovCanvas.width / (2 * Math.PI)).translate([ovCanvas.width / 2, ovCanvas.height / 2]);
+  const path = d3.geoPath(proj, ctx);
+  for (const f of worldFC.features) {
+    const r = vals.get(f.id); if (!r) continue;
+    ctx.fillStyle = colorOf(r[0]); ctx.beginPath(); path(f); ctx.fill();
+  }
+  ovTex.needsUpdate = true; ovMesh.visible = true;
+  const ys = years.sort((a, b) => a - b), y0 = ys[0], y1 = ys[ys.length - 1], mostly = ys[Math.floor(ys.length / 2)];
+  curOv.yearNote = y0 === y1 ? `${y1} figures` : `mostly ${mostly} figures`;
+  const lo = sorted[0], hi = sorted[sorted.length - 1];
+  $('#legend').innerHTML = `<span class="t">${esc(m.name)}</span> · ${y0 === y1 ? y1 : `${mostly} (some from ${y0}–${y1})`}
+    <div class="lg-bar">${PAL.map(c => `<i style="background:${c}"></i>`).join('')}</div>
+    <div class="lg-lab"><span>${fmtNum(lo, m.unit)}</span><span>${fmtNum(d3.quantileSorted(sorted, .5), m.unit)}</span><span>${fmtNum(hi, m.unit)}</span></div>
+    <div>${vals.size} countries · each color is one seventh of them · ${esc(m.src)}</div>`;
+  dirty = true; updateTimeLabel();
+}
+
+// ---------- US state and county overlays: painted on high-resolution patches over the US ----------
+const RB = ['#1747c9', '#3a7bf0', '#8ab6ff', '#c9a8ff', '#ff9a9a', '#f0504f', '#c41e2a'], RB_BRK = [-30, -15, -5, 5, 15, 30];
+const usPatches = [[-125.5, -66.5, 24, 49.8, 4096], [-180, -129.5, 51, 71.6, 2048], [-160.6, -154.6, 18.8, 22.4, 1024]].map(([a, b, s, n, W]) => {
+  const H = Math.round(W * (n - s) / (b - a)), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const seg = Math.max(8, Math.round((b - a) / 0.75));
+  const geo = new THREE.SphereGeometry(0.9987, seg, Math.max(6, Math.round(seg * (n - s) / (b - a))), (a + 180) * D2R, (b - a) * D2R, (90 - n) * D2R, (n - s) * D2R);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.62, depthWrite: false }));
+  mesh.visible = false; mesh.renderOrder = 1; globe.add(mesh);
+  const sc = W / ((b - a) * D2R);
+  const proj = d3.geoEquirectangular().scale(sc).translate([-a * D2R * sc, n * D2R * sc]);
+  return { cv, tex, mesh, path: d3.geoPath(proj, cv.getContext('2d')) };
+});
+const usOvOn = () => usPatches[0].mesh.visible;
+function clearUS() { for (const P of usPatches) { P.cv.getContext('2d').clearRect(0, 0, P.cv.width, P.cv.height); P.tex.needsUpdate = true; P.mesh.visible = false; } }
+function usVal(d, target, back) {
+  if (!d) return null;
+  let best = null;
+  for (const y in d) { const yy = +y; if (yy <= target && yy >= target - back && (!best || yy > best[1])) best = [d[y], yy]; }
+  return best;
+}
+let usLevelT = 0;
+function usLevelCheck(alt) {
+  const want = alt < 0.58 ? 'c' : alt > 0.66 ? 's' : curOv.level;
+  if (curOv.level && curOv.level !== want && !usLevelT) usLevelT = setTimeout(() => { usLevelT = 0; if (curOv && curOv.meta.us) paintOverlay(); }, 120);
+}
+function paintUS() {
+  const m = curOv.meta, lv = curOv.level ? (view.alt < 0.58 ? 'c' : view.alt > 0.66 ? 's' : curOv.level) : (view.alt < 0.62 ? 'c' : 's');
+  curOv.level = lv;
+  const target = mode.latest ? m.y1 : mode.year, back = mode.latest ? 99 : 4;
+  const feats = (lv === 'c' ? [...countyByState.values()].flat() : stateList).filter(o => !o.f.id.startsWith('72'));
+  const src = curOv.data[lv], vals = new Map(), years = [];
+  for (const o of feats) { const r = usVal(src[o.f.id], target, back); if (r) { vals.set(o.f.id, r); years.push(r[1]); } }
+  curOv.vals = vals;
+  clearUS();
+  const unitWord = lv === 'c' ? 'counties' : 'states';
+  if (!feats.length) { $('#legend').innerHTML = `<span class="t">${esc(m.name)}</span><br>Loading US states and counties…`; curOv.level = null; return; }
+  if (!vals.size) {
+    curOv.yearNote = `no ${m.name.toLowerCase()} data`;
+    $('#legend').innerHTML = `<span class="t">${esc(m.name)}</span><br>No figures for ${target}. This statistic covers ${m.years.length > 1 ? m.y0 + '–' + m.y1 : m.y1}.`;
+    dirty = true; updateTimeLabel(); return;
+  }
+  const sorted = [...vals.values()].map(r => r[0]).sort((a, b) => a - b);
+  let pal = PAL, brk = [];
+  if (m.pal === 'rb') { pal = RB; brk = RB_BRK; } else for (let i = 1; i < PAL.length; i++) brk.push(d3.quantileSorted(sorted, i / PAL.length));
+  const colorOf = v => { let i = 0; while (i < brk.length && v > brk[i]) i++; return pal[i]; };
+  for (const P of usPatches) {
+    const ctx = P.cv.getContext('2d');
+    for (const o of feats) { const r = vals.get(o.f.id); if (!r) continue; ctx.fillStyle = colorOf(r[0]); ctx.beginPath(); P.path(o.f); ctx.fill(); }
+    if (lv === 'c') { ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 0.6; for (const o of feats) { if (!vals.has(o.f.id)) continue; ctx.beginPath(); P.path(o.f); ctx.stroke(); } }
+    P.tex.needsUpdate = true; P.mesh.visible = true;
+  }
+  const ys = years.sort((a, b) => a - b), y0 = ys[0], y1 = ys[ys.length - 1], mostly = ys[Math.floor(ys.length / 2)];
+  curOv.yearNote = `${lv === 'c' ? 'county' : 'state'} figures for ${y0 === y1 ? y1 : mostly}`;
+  const labs = m.pal === 'rb' ? ['D+30', 'Even', 'R+30'] : [fmtNum(sorted[0], m.unit), fmtNum(d3.quantileSorted(sorted, .5), m.unit), fmtNum(sorted[sorted.length - 1], m.unit)];
+  const how = m.pal === 'rb' ? 'colors step at 5, 15 and 30 points' : 'each color is one seventh of them';
+  $('#legend').innerHTML = `<span class="t">${esc(m.name)}</span> · ${y0 === y1 ? y1 : `${mostly} (some from ${y0}–${y1})`}
+    <div class="lg-bar">${pal.map(c => `<i style="background:${c}"></i>`).join('')}</div>
+    <div class="lg-lab"><span>${labs[0]}</span><span>${labs[1]}</span><span>${labs[2]}</span></div>
+    <div>${vals.size.toLocaleString()} ${unitWord} · ${how}${lv === 's' ? ' · zoom in for counties' : ''} · ${esc(m.src)}${m.note ? ' · ' + esc(m.note) : ''}</div>`;
+  dirty = true; updateTimeLabel();
+}
+function usReadout(ll) {
+  const m = curOv.meta, target = mode.latest ? m.y1 : mode.year, back = mode.latest ? 99 : 4;
+  const st = stateList.find(o => inB(o.b, ll[0], ll[1]) && d3.geoContains(o.f, ll));
+  if (!st) return '';
+  const out = [];
+  if (curOv.level === 'c') {
+    const c = (countyByState.get(st.f.id) || []).find(o => inB(o.b, ll[0], ll[1]) && d3.geoContains(o.f, ll));
+    if (c) { const r = usVal(curOv.data.c[c.f.id], target, back); out.push(`<span>${esc(c.short || c.name)}:</span> <b>${r ? fmtNum(r[0], m.unit) : 'no data'}</b>${r ? ` <span>(${r[1]})</span>` : ''}`); }
+  }
+  const r = usVal(curOv.data.s[st.f.id], target, back);
+  out.push(`<span>${esc(st.name)}:</span> <b>${r ? fmtNum(r[0], m.unit) : 'no data'}</b>${r ? ` <span>(${r[1]})</span>` : ''}`);
+  return `<br><span>${esc(m.name)}</span> · ` + out.join(' <span>·</span> ');
+}
+function ovReadout(ll) {
+  if (curOv && curOv.meta.us) return usReadout(ll);
+  if (!curOv || !curOv.vals.size) return '';
+  const c = countryList.find(o => inB(o.b, ll[0], ll[1]) && d3.geoContains(o.f, ll));
+  if (!c) return '';
+  const r = curOv.vals.get(c.f.id);
+  return `<br><span>${esc(curOv.meta.name)}:</span> <b>${r ? fmtNum(r[0], curOv.meta.unit) : 'no data'}</b>${r ? ` <span>(${r[1]})</span>` : ''}`;
+}
+
+// ---------- menu ----------
+function toggleMenu(open, tab) {
+  const m = $('#menu'); m.classList.toggle('open', open);
+  $('#mbtn').setAttribute('aria-expanded', open);
+  if (tab) showTab(tab);
+  if (open) setTimeout(() => $('#mclose').focus(), 50); else $('#mbtn').focus({ preventScroll: true });
+}
+function showTab(t) {
+  for (const k of ['news', 'ov', 'lyr', 'about']) { $('#t-' + k).setAttribute('aria-selected', k === t); $('#p-' + k).hidden = k !== t; }
+}
+
+// Minimize search/filter pane and year bar into icons
+let ui = {};
+try { ui = JSON.parse(localStorage.getItem('globe.ui') || '{}') || {}; } catch (e) { ui = {}; }
+function saveUI() { try { localStorage.setItem('globe.ui', JSON.stringify(ui)); } catch (e) { } }
+function setTopMin(m, focus) {
+  ui.top = m; saveUI();
+  $('#top').classList.toggle('min', m);
+  const b = $('#topMin');
+  b.setAttribute('aria-expanded', !m);
+  const t = m ? 'Show search and filters' : 'Hide search and filters';
+  b.setAttribute('aria-label', t); b.title = t;
+  if (m) { $('#sug').innerHTML = ''; }
+  if (focus) (m ? b : $('#q')).focus({ preventScroll: true });
+}
+function setTimeMin(m, focus) {
+  ui.time = m; saveUI();
+  $('#time').classList.toggle('min', m);
+  document.body.classList.toggle('tmin', m);
+  const b = $('#tMin');
+  b.setAttribute('aria-expanded', !m);
+  const t = m ? 'Show year slider' : 'Hide year slider';
+  b.setAttribute('aria-label', t); b.title = t;
+  syncTimeIcon();
+  if (focus) (m ? b : $('#tyear')).focus({ preventScroll: true });
+}
+function syncTimeIcon() {
+  $('#tMinYr').textContent = mode.all ? 'All' : mode.latest ? 'Latest' : String(mode.year);
+}
+$('#topMin').onclick = () => setTopMin(!$('#top').classList.contains('min'), true);
+$('#tMin').onclick = () => setTimeMin(!$('#time').classList.contains('min'), true);
+setTopMin(!!ui.top, false);
+setTimeMin(!!ui.time, false);
+addEventListener('keydown', e => {
+  if (e.key === '/' && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+    e.preventDefault(); if ($('#top').classList.contains('min')) setTopMin(false, false); $('#q').focus();
+  }
+});
+
+function renderKeys() {
+  const sk = $('#stormKey');
+  if (sk) {
+    if (!stormsOn()) sk.innerHTML = '';
+    else if (!STORMS) sk.innerHTML = '<h3>Storm strength</h3><p class="kn">Loading storm tracks…</p>';
+    else {
+      const cnt = Array(7).fill(0); for (const st of stormItems) cnt[st.c + 1]++;
+      sk.innerHTML = '<h3>Storm strength</h3>' + STORM_NAME.map((n, i) => `<div class="kc"><span class="dot" style="color:${STORM_COL[i]}"></span>${n}<small>${cnt[i] ? cnt[i] + ' peaked' : ''}</small></div>`).join('') + (mode.latest && !stormItems.length && !stormNow.length ? '<p class="kn">No active storms in the latest data. Pick a year to see past seasons.</p>' : '');
+    }
+  }
+  const nk = $('#newsKey');
+  if (!EV.length || !$('#lyPins').checked) { nk.innerHTML = ''; return; }
+  const cnt = {}; for (const e of pinItems) cnt[e.c] = (cnt[e.c] || 0) + 1;
+  nk.innerHTML = '<h3>News pins</h3>' + Object.keys(CATS).map(c => `<button class="kc" data-c="${c}" aria-pressed="${!!catOn[c]}" title="Show or hide ${esc(CATS[c])}"><span class="dot" style="color:${CAT_COL[c]}"></span>${esc(CATS[c])}<small>${catOn[c] ? (cnt[c] || 0) : 'off'}</small></button>`).join('');
+}
+$('#newsKey').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-c]'); if (!b) return;
+  const c = b.dataset.c; catOn[c] = !catOn[c]; buildCats(); refreshPins();
+  const nb = $(`#newsKey button[data-c="${c}"]`); if (nb) nb.focus({ preventScroll: true });
+});
+function setKeysMin(m, focus) {
+  ui.keys = m; saveUI();
+  $('#keys').classList.toggle('min', m);
+  const b = $('#kMin'); b.setAttribute('aria-expanded', !m);
+  const t = m ? 'Show color key' : 'Hide color key'; b.setAttribute('aria-label', t); b.title = t;
+  if (focus) b.focus({ preventScroll: true });
+}
+$('#kMin').onclick = () => setKeysMin(!$('#keys').classList.contains('min'), true);
+setKeysMin(ui.keys === undefined ? innerWidth < 600 : !!ui.keys, false);
+if (ui.storm) setStorms(true); else setTimeout(loadStorms, 4000);
+$('#mbtn').onclick = () => toggleMenu(!$('#menu').classList.contains('open'));
+$('#mclose').onclick = () => toggleMenu(false);
+for (const k of ['news', 'ov', 'lyr', 'about']) $('#t-' + k).onclick = () => showTab(k);
+addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#menu').classList.contains('open')) toggleMenu(false); else if (!$('#card').hidden) closeCard(); } });
+
+// ---------- search: news, places and statistics ----------
+const q = $('#q'), sug = $('#sug'); let hits = [], cur = -1;
+function runSearch() {
+  const raw = q.value.trim(), s = raw.toLowerCase(), ws = words(raw); cur = -1;
+  const evHits = ws.length ? EV.filter(e => matches(e.hay, ws)) : [];
+  const newQ = evHits.length && s.length >= 2 ? ws : [];
+  if (newQ.join(' ') !== qWords.join(' ')) { qWords = newQ; refreshPins(); }
+  if (s.length < 2) { hits = []; sug.innerHTML = ''; return; }
+  const scored = [];
+  for (const o of places) {
+    const n = o.name.toLowerCase(), full = (o.name + ' ' + o.sub).toLowerCase();
+    let sc = n === s ? 0 : n.startsWith(s + ' ') ? 0.5 : n.startsWith(s) ? 1 : n.includes(' ' + s) ? 2 : full.includes(s) ? 3 : -1;
+    if (sc < 0) continue;
+    scored.push([sc, KIND_RANK[o.kind], -o.area, o]);
+  }
+  scored.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const pl = scored.slice(0, 5).map(x => ({ t: 'place', o: x[3] }));
+  const ev = evHits.slice().sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5).map(e => ({ t: 'ev', e }));
+  const ov = STATS ? STATS.list.filter(m => matches(m.hay, ws)).sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || b.n - a.n).slice(0, 4).map(m => ({ t: 'ov', m })) : [];
+  const stw = ws.filter(w => !/^(storm|storms|hurricanes?|typhoons?|cyclones?|tropical)$/.test(w));
+  const stq = STORMS && stw.length ? STORMS.storms.filter(st => matches(st.hay, stw)).sort((a, b) => b.w - a.w).slice(0, 4).map(st => ({ t: 'st', st })) : [];
+  hits = [...ev, ...pl, ...stq, ...ov];
+  let html = '', i = 0;
+  const grp = (title, arr, fn) => { if (!arr.length) return; html += `<li class="h" role="presentation">${title}</li>`; for (const h of arr) html += `<li><button data-i="${i++}" role="option">${fn(h)}</button></li>`; };
+  grp('News', ev, h => `<span class="dot" style="color:${CAT_COL[h.e.c]}"></span>${esc(h.e.t)}<small>${esc(h.e.co)} · ${esc(fmtDate(h.e.d))}</small>`);
+  grp('Places', pl, h => `${esc(h.o.name)}<small>${esc(h.o.sub || 'Country')}</small>`);
+  grp('Storms', stq, h => `<span class="dot" style="color:${STORM_COL[h.st.c + 1]}"></span>${esc(stormTitle(h.st))}<small>${esc(STORM_NAME[h.st.c + 1])} · ${esc((STORMS.basins || {})[h.st.b] || '')}</small>`);
+  grp('Statistics', ov, h => `${esc(h.m.name)}<small>overlay</small>`);
+  sug.innerHTML = html;
+}
+function go(h) {
+  if (!h) return;
+  sug.innerHTML = ''; q.blur();
+  if (h.t === 'ev') return goEvent(h.e);
+  if (h.t === 'ov') return setOverlay(h.m.id);
+  if (h.t === 'st') return goStorm(h.st);
+  const o = h.o;
+  select(o); $('#info').innerHTML = infoFor(o);
+  flyTo(o.c[0], o.c[1], fitAlt(o));
+}
+q.addEventListener('input', runSearch);
+q.addEventListener('keydown', e => {
+  const btns = [...sug.querySelectorAll('button')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); if (!btns.length) return;
+    cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length;
+    btns.forEach((b, i) => b.classList.toggle('on', i === cur));
+  } else if (e.key === 'Enter') { e.preventDefault(); go(hits[cur >= 0 ? cur : 0]); }
+  else if (e.key === 'Escape') { e.stopPropagation(); sug.innerHTML = ''; }
+});
+sug.addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(hits[+b.dataset.i]); });
+
+init().catch(err => { loadEl.className = ''; loadEl.textContent = 'The map could not load: ' + err.message; });
+}
+</script>
+</body>
+</html>
