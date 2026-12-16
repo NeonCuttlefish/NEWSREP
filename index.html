@@ -134,7 +134,7 @@ select{flex:1;min-height:40px;font:inherit;font-size:15px;color:#ecfaff;backgrou
 #time.min #tMin{min-height:44px}
 body.tmin #rside{bottom:12px}
 body.tmin #load.side{bottom:76px}
-#rside{position:fixed;right:12px;bottom:76px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 100px);z-index:5}
+#rside{position:fixed;right:12px;bottom:calc(var(--tbh,52px) + 24px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100vh - 100px);z-index:5}
 #rside .pane{position:static}#rside #nav{flex:none}
 #keys{width:230px;padding:8px 10px 10px;overflow:auto;min-height:0;flex:0 1 auto}
 .khead{display:flex;align-items:center;gap:8px}
@@ -156,7 +156,7 @@ body.tmin #load.side{bottom:76px}
 #keys #legend:empty{display:none}
 #info{bottom:76px}
 #load.side{bottom:130px}
-@media(max-width:600px){#card{top:auto;bottom:118px;left:12px;right:12px;width:auto;max-height:44vh}#time{gap:4px 6px}#time input[type=range]{flex:1 1 60px}#tlab{min-width:0;flex:1 1 100%;order:-1}#tlatest{padding:0 8px}#tday{flex:0 1 auto;max-width:150px}#info{bottom:118px}#rside{bottom:118px;max-height:calc(100vh - 140px)}#keys{width:200px}#info{display:none}#nav{gap:4px;padding:4px}#nav button{width:40px;height:40px}#top{width:calc(100vw - 24px)}}
+@media(max-width:600px){#card{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:12px;width:auto;max-height:44vh}#time{gap:4px 6px}#time input[type=range]{flex:1 1 60px}#tlab{min-width:0;flex:1 1 100%;order:-1}#tlatest{padding:0 8px}#tday{flex:0 1 auto;max-width:150px}#info{bottom:calc(var(--tbh,106px) + 24px)}#rside{bottom:calc(var(--tbh,106px) + 24px);max-height:calc(100vh - var(--tbh,106px) - 46px)}#keys{width:200px}#info{display:none}#nav{gap:4px;padding:4px}#nav button{width:40px;height:40px}#top{width:calc(100vw - 24px)}}
 @media(max-width:600px){#top{padding:10px}h1{font-size:18px;margin-bottom:8px}.layers{font-size:13px;gap:0 12px}#info{font-size:13px;bottom:12px}}
 @media(max-width:600px){body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
 </style>
@@ -950,6 +950,8 @@ function fitSide() {
   rs.style.maxHeight = Math.max(120, innerHeight - top - bottom) + 'px';
 }
 addEventListener('resize', fitSide);
+// keep the card and side buttons above the year bar, whatever its height
+if (window.ResizeObserver) new ResizeObserver(() => { document.documentElement.style.setProperty('--tbh', $('#time').offsetHeight + 'px'); fitSide(); }).observe($('#time'));
 function goEvent(e) {
   if (!visibleEvents().includes(e)) {
     if (e.k === 'news') setLatest(true); else setYear(evYear(e));

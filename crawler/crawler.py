@@ -648,7 +648,7 @@ def main():
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
     os.replace(tmp, args.out)
-    if expired and not args.no_archive:
+    if not args.no_archive:  # always write the index, so the page never asks for a missing file
         archive(expired, os.path.join(os.path.dirname(os.path.abspath(args.out)), 'news-archive'), now, log)
     log(f'Wrote {len(news)} news pins ({len(items)} new, {len(kept_old)} from earlier runs) and {len(history)} past events.')
     return 0
