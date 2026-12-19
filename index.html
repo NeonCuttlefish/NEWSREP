@@ -35,6 +35,15 @@ summary{margin-top:8px;font-size:14px;color:var(--dim);cursor:pointer;min-height
 .layers label{display:flex;align-items:center;gap:6px;min-height:36px;cursor:pointer}
 .layers input{accent-color:var(--acc);width:18px;height:18px;margin:0}
 #info{left:12px;max-width:min(520px,calc(100vw - 110px));padding:9px 13px;font-size:14px}
+#game{left:12px;top:206px;width:300px;max-height:calc(100vh - 340px);overflow:auto;padding:10px 12px;z-index:6;font-size:14px}
+#game[hidden]{display:none}
+#game .ghead{display:flex;align-items:center;gap:8px}#game .ghead h2{margin:0;font-size:17px;color:#fff;flex:1}
+#game .grow{display:flex;align-items:center;gap:8px;margin:7px 0;flex-wrap:wrap}#game .grow label{color:var(--dim);font-size:13px}
+#game select{flex:1 1 70px;min-height:36px;font-size:14px}#game .tb{flex:1 1 auto}#game .tb:disabled{opacity:.45;cursor:default}
+#game input[type=range]{flex:1;accent-color:var(--acc)}
+#game .gstats{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-top:6px}#game .gstats b{color:#fff;font-size:16px}
+#game .glb{list-style:none;margin:6px 0;padding:0;font-size:13px}#game .glb li{display:flex;align-items:center;gap:6px;padding:2px 0}#game .glb li small{margin-left:auto;color:var(--dim)}#game .glb li.out{opacity:.45;text-decoration:line-through}
+#game .glog{list-style:none;margin:4px 0;padding:0;font-size:12px;color:var(--dim)}#game .gover{margin:6px 0;color:#ffd23f;font-weight:600}
 #info b{color:#ecfaff;font-weight:600}
 #info span{color:var(--dim)}
 #nav{display:grid;gap:6px;padding:6px}
@@ -169,7 +178,7 @@ body.tmin #load.side{bottom:76px}
 #load.side{bottom:130px}
 @media(max-width:600px){#card{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:12px;width:auto;max-height:44vh}#time{gap:4px 6px}#time input[type=range]{flex:1 1 60px}#tlab{min-width:0;flex:1 1 100%;order:-1}#tlatest{padding:0 8px}#tday{flex:0 1 auto;max-width:150px}#info{bottom:calc(var(--tbh,106px) + 24px)}#rside{bottom:calc(var(--tbh,106px) + 24px);max-height:calc(100vh - var(--tbh,106px) - 46px)}#keys{width:200px}#info{display:none}#nav{gap:4px;padding:4px}#nav button{width:40px;height:40px}#top{width:calc(100vw - 24px)}}
 @media(max-width:600px){#top{padding:10px}h1{font-size:18px;margin-bottom:8px}.layers{font-size:13px;gap:0 12px}#info{font-size:13px;bottom:12px}}
-@media(max-width:600px){#card .ph img{height:130px}#card .ph .pbox{height:70px}body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
+@media(max-width:600px){#game{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:66px;width:auto;max-height:34vh;padding:8px 10px}#game .glb,#game .glog,#game .gintro{display:none}#game .grow{margin:4px 0}#card .ph img{height:130px}#card .ph .pbox{height:70px}body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
 </style>
 </head>
 <body>
@@ -218,6 +227,7 @@ body.tmin #load.side{bottom:76px}
       <label><input type="checkbox" id="lyWonders" checked>Geological wonders (green squares)</label>
       <label><input type="checkbox" id="lyLandmarks" checked>Landmarks (gold diamonds)</label>
       <label><input type="checkbox" id="lyQuakes" checked>Earthquakes above M3.0, past week</label>
+      <label><input type="checkbox" id="lyGame">Meridian: expansion game against bots</label>
       <label><input type="checkbox" id="lyLabels" checked>Place names</label>
     </div>
   </div>
@@ -229,6 +239,8 @@ body.tmin #load.side{bottom:76px}
     <p>Major events from 1990 on, compiled from Wikipedia's year pages. Use the year slider at the bottom to browse them.</p>
     <h3>Nature and landmarks</h3>
     <p>Green marks dense forest: the tropical, mangrove, conifer and boreal forest ecoregions of Ecoregions 2017 by RESOLVE (CC BY 4.0). Broadleaf woodland regions that are now mostly farmland are left out. Green squares mark geological wonders and gold diamonds mark famous landmarks. Their photos load from Wikipedia and Wikimedia Commons when you open one, each with its author and license.</p>
+    <h3>Meridian</h3>
+    <p>A solo expansion game on the globe, turned on under Layers. Land is split into about 1,900 areas. Each pays gold based on its country's income per person and population density, plus forest and wonder or landmark bonuses. Every player starts with land of the same total value, so a poorer start gives a bigger area. Advancing an era makes your attacks and defense stronger, at a steep price. Real earthquakes from the past week can strike, and live storms slow expansion. The game runs the same way from the same seed and moves, ready for multiplayer later.</p>
     <h3>Earthquakes</h3>
     <p id="aboutQuakes">Earthquakes above magnitude 3.0 from the past week, from the USGS Earthquake Hazards Program. The page checks for new ones every 10 minutes. Circle size and color follow magnitude. When you select one, an animated wave shows its reach: the outer ring is roughly how far people could feel it, and the inner ring roughly where shaking could be strong. Both are rough estimates from magnitude alone, not USGS shaking maps.</p>
     <h3>Storms</h3>
@@ -243,6 +255,7 @@ body.tmin #load.side{bottom:76px}
   </div>
 </aside>
 <article class="pane" id="card" hidden aria-live="polite"></article>
+<section class="pane" id="game" hidden aria-label="Meridian game"></section>
 <div class="pane" id="info"><span>Drag to spin · scroll or pinch to zoom · double-click to dive in · click a place to select it</span></div>
 <div id="rside">
 <section class="pane" id="keys" aria-label="Color key">
@@ -986,6 +999,8 @@ function hover(cx, cy) {
   if (hoverTimer) return;
   hoverTimer = setTimeout(() => {
     hoverTimer = 0;
+    const mh = merHover(...hoverAt);
+    if (mh) { canvas.style.cursor = 'pointer'; $('#info').innerHTML = mh; return; }
     const near = pinsAt(...hoverAt);
     const nn = near.length ? [] : natAt(...hoverAt), qn = near.length || nn.length ? [] : quakesAt(...hoverAt);
     canvas.style.cursor = near.length || nn.length || qn.length ? 'pointer' : '';
@@ -1035,6 +1050,7 @@ function up(e) {
         lastTap = null; if (ll) flyTo(ll[0], ll[1], view.alt * 0.35, 1100); downAt = null; return;
       }
       lastTap = [e.clientX, e.clientY, now];
+      if (merClick(e.clientX, e.clientY)) { downAt = null; return; }
       const near = pinsAt(e.clientX, e.clientY);
       if (near.length) { openCard(near, 0); downAt = null; return; }
       const nn = natAt(e.clientX, e.clientY);
@@ -1819,6 +1835,335 @@ q.addEventListener('keydown', e => {
 });
 sug.addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(hits[+b.dataset.i]); });
 
+// ---------- Meridian: a solo expansion game on the globe ----------
+// The simulation uses integers, a seeded random generator and a fixed order inside each tick, so
+// every copy given the same commands stays identical (stateHash shows it). Players see everything.
+const MER = (() => {
+  const TICK_MS = 200;
+  const EPOCHS = ['Stone Age', 'Bronze Age', 'Iron Age', 'Medieval', 'Gunpowder', 'Industrial', 'Modern', 'Information', 'Future'];
+  const POW = [100, 135, 180, 240, 320, 430, 580, 780, 1050];
+  const COST = [6000, 15000, 36000, 85000, 200000, 470000, 1100000, 2600000];
+  const COLORS = [0x3dd5ff, 0xff5a5f, 0xffc93c, 0xb56cff, 0x5dff9a, 0xff8f3d, 0xff5ec8, 0xe8f0ff];
+  const NAMES = ['You', 'Aster', 'Borea', 'Cinder', 'Dunmar', 'Esker', 'Fennic', 'Galen'];
+  const START_VALUE = 60, START_GOLD = 1500, INTEREST_BP = 3, WIN_PCT = 60, QUAKE_EVERY = 250, DAMAGE_TICKS = 150, TRUCE_TICKS = 300, INCOME_DIV = 5;
+  const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0); };
+  function newGame(C, opt) {
+    // C: cells data; opt: { seed, bots, era, level, seeds: [start cell per player], quakes: [[label, [cells]]], slow: [cells] }
+    // Anything that needs trigonometry (start spots, quake reach) is worked out before the game and passed in,
+    // so the simulation itself only does integer steps.
+    const N = C.cells.length, rnd = mulberry(opt.seed >>> 0);
+    const S = { tick: 0, seed: opt.seed >>> 0, rnd, N, owner: new Int16Array(N).fill(-1), dmg: new Uint16Array(N), slow: new Uint8Array(N), players: [], attacks: [], queue: [], log: [], over: null, era: opt.era, level: opt.level, quakes: opt.quakes || [], qi: 0 };
+    for (const c of opt.slow || []) S.slow[c] = 1;
+    const np = 1 + opt.bots;
+    for (let i = 0; i < np; i++) S.players.push({ id: i, name: NAMES[i], color: COLORS[i], gold: START_GOLD, epoch: opt.era, alive: true, cells: 0, income: 0, bot: i > 0 });
+    // starting seeds: the human's pick, then bots spread far apart
+    const seeds = opt.seeds.slice(0, np);
+    // grow each start area to the same total value, round robin, so poor land gives a bigger area
+    const frontier = seeds.map(s => [s]), sum = seeds.map(() => 0), seen = new Uint8Array(N);
+    let growing = true;
+    while (growing) {
+      growing = false;
+      for (let p = 0; p < np; p++) {
+        if (sum[p] >= START_VALUE) continue;
+        const f = frontier[p];
+        while (f.length) {
+          const c = f.shift(); if (S.owner[c] !== -1) continue;
+          S.owner[c] = p; sum[p] += C.cells[c].val; growing = true;
+          for (const n of C.cells[c].n) if (S.owner[n] === -1 && !seen[n]) { seen[n] = 1; f.push(n); }
+          break;
+        }
+      }
+    }
+    recount(C, S);
+    return S;
+  }
+  function recount(C, S) {
+    for (const p of S.players) { p.cells = 0; p.income = 0; }
+    for (let c = 0; c < S.N; c++) { const o = S.owner[c]; if (o < 0) continue; const p = S.players[o]; p.cells++; if (!S.dmg[c]) p.income += C.cells[c].val; }
+    for (const p of S.players) p.income = Math.floor(p.income / INCOME_DIV); // gold per tick
+  }
+  const epochCost = p => p.epoch < COST.length ? COST[p.epoch] : 0;
+  function cellCost(C, S, p, c, sea) {
+    const base = C.cells[c].val * 25 * (sea ? 3 : 1) * (S.slow[c] ? 2 : 1), o = S.owner[c];
+    if (o < 0) return Math.max(10, Math.floor(base * 100 / POW[p.epoch]));
+    const q = S.players[o], guard = Math.floor(q.gold / Math.max(1, q.cells) / 4);
+    return Math.max(10, Math.floor((base * 2 + guard) * POW[q.epoch] / POW[p.epoch]));
+  }
+  function command(S, cmd) { S.queue.push(cmd); }
+  function apply(C, S, cmd) {
+    const p = S.players[cmd.p]; if (!p || !p.alive || S.over) return;
+    if (cmd.t === 'epoch') {
+      const k = epochCost(p); if (k && p.gold >= k) { p.gold -= k; p.epoch++; S.log.push([S.tick, `${p.name} reached the ${EPOCHS[p.epoch]}`]); }
+    } else if (cmd.t === 'attack') {
+      const pct = Math.max(5, Math.min(100, cmd.pct | 0)), tg = cmd.target | 0;
+      if (tg === p.id || (tg >= 0 && (!S.players[tg] || !S.players[tg].alive || S.tick < TRUCE_TICKS))) return;
+      const budget = Math.floor(p.gold * pct / 100); if (budget < 50) return;
+      p.gold -= budget;
+      const a = S.attacks.find(x => x.p === p.id && x.target === tg);
+      if (a) a.budget += budget; else S.attacks.push({ p: p.id, target: tg, budget });
+    }
+  }
+  function step(C, S) {
+    if (S.over) return;
+    S.queue.sort((a, b) => a.p - b.p || a.n - b.n);
+    for (const cmd of S.queue) apply(C, S, cmd);
+    S.queue = [];
+    recount(C, S);
+    // income and interest
+    for (const p of S.players) {
+      if (!p.alive) continue;
+      const interest = Math.min(Math.floor(p.gold * INTEREST_BP / 10000), p.income * 2);
+      p.gold = Math.min(p.gold + p.income + interest, 4000 + p.cells * 600 + epochCost(p) * 2);
+    }
+    // attacks: conquer the cheapest-to-hold border cells first, a few per tick
+    for (const a of S.attacks) {
+      const p = S.players[a.p]; if (!p.alive || a.budget <= 0) { a.done = true; continue; }
+      const speed = 1 + (p.epoch >> 1), front = [];
+      for (let c = 0; c < S.N; c++) {
+        if (S.owner[c] !== a.target) continue;
+        let own = 0, sea = 1;
+        for (const n of C.cells[c].n) if (S.owner[n] === p.id) { own++; sea = 0; }
+        if (!own) for (const n of C.cells[c].s) if (S.owner[n] === p.id) { own = 1; break; }
+        if (own) front.push([own, c, sea]);
+      }
+      if (!front.length) { a.done = true; continue; }
+      front.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+      let took = 0;
+      for (const [, c, sea] of front) {
+        if (took >= speed) break;
+        const k = cellCost(C, S, p, c, sea);
+        if (a.budget < k) { a.done = true; break; }
+        a.budget -= k; took++;
+        if (a.target >= 0) { const q = S.players[a.target]; q.gold -= Math.min(q.gold, Math.floor(k / 3)); }
+        S.owner[c] = p.id;
+      }
+      if (!took) a.done = true;
+    }
+    for (const a of S.attacks) if (a.done && a.budget > 0) { S.players[a.p].gold += a.budget; a.budget = 0; }
+    S.attacks = S.attacks.filter(a => !a.done);
+    // disasters from the past week's real earthquakes
+    for (let c = 0; c < S.N; c++) if (S.dmg[c]) S.dmg[c]--;
+    if (S.quakes.length && S.tick > 0 && S.tick % QUAKE_EVERY === 0) {
+      const [label, hitCells] = S.quakes[S.rnd() % S.quakes.length];
+      let hit = 0;
+      for (const c of hitCells) { S.dmg[c] = DAMAGE_TICKS; if (S.owner[c] >= 0) hit++; }
+      S.log.push([S.tick, `Earthquake near ${label}: ${hit} claimed area${hit === 1 ? '' : 's'} earn nothing for 30 seconds`]);
+    }
+    recount(C, S);
+    for (const p of S.players) if (p.alive && !p.cells) { p.alive = false; S.attacks = S.attacks.filter(a => a.p !== p.id); S.log.push([S.tick, `${p.name} was eliminated`]); }
+    const land = S.N, alive = S.players.filter(p => p.alive);
+    const top = alive.slice().sort((a, b) => b.cells - a.cells || a.id - b.id)[0];
+    if (!S.players[0].alive) S.over = { win: false, who: top ? top.id : -1 };
+    else if (alive.length === 1 || top.cells * 100 >= land * WIN_PCT) S.over = { win: top.id === 0, who: top.id };
+    S.tick++;
+  }
+  function bots(C, S) {
+    const lv = S.level, every = [20, 12, 7][lv], share = [30, 40, 55][lv];
+    for (const p of S.players) {
+      if (!p.bot || !p.alive || (S.tick + p.id * 3) % every) continue;
+      const r = S.rnd() % 100, k = epochCost(p);
+      if (k && p.gold >= k * (lv === 2 ? 1.15 : 1.4) && r < 45) { command(S, { p: p.id, n: 0, t: 'epoch' }); continue; }
+      if (S.attacks.some(a => a.p === p.id) || p.gold < 1200) continue;
+      // neighbours: wild land first, then the weakest neighbouring player
+      const near = new Map();
+      for (let c = 0; c < S.N; c++) {
+        if (S.owner[c] !== p.id) continue;
+        for (const n of C.cells[c].n) { const o = S.owner[n]; if (o !== p.id) near.set(o, (near.get(o) || 0) + 1); }
+      }
+      if (near.has(-1) && (r < 90 || S.tick < TRUCE_TICKS)) { command(S, { p: p.id, n: 0, t: 'attack', target: -1, pct: share }); continue; }
+      let tg = null;
+      for (const [o] of near) if (o >= 0) { const q = S.players[o]; if (!tg || q.gold * POW[q.epoch] < tg.gold * POW[tg.epoch]) tg = q; }
+      if (tg && S.tick >= TRUCE_TICKS && (p.gold * POW[p.epoch] > tg.gold * POW[tg.epoch] * 1.2 || r < 10)) command(S, { p: p.id, n: 0, t: 'attack', target: tg.id, pct: share + 15 });
+    }
+  }
+  function stateHash(S) {
+    let h = 0x811c9dc5;
+    const mix = x => { h ^= x & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 8) & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 16) & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 24) & 0xff; h = Math.imul(h, 0x01000193); };
+    mix(S.tick); for (let c = 0; c < S.N; c++) mix(S.owner[c] + 1 + (S.dmg[c] << 8));
+    for (const p of S.players) { mix(p.gold); mix(p.epoch); mix(p.alive ? 1 : 0); }
+    for (const a of S.attacks) { mix(a.p); mix(a.target + 1); mix(a.budget); }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+  return { TICK_MS, TRUCE_TICKS, INCOME_DIV, EPOCHS, POW, COST, COLORS, NAMES, START_VALUE, newGame, step, bots, command, cellCost, epochCost, stateHash };
+})();
+
+// ---------- Meridian: board, panel and input ----------
+let MC = null, MS = null, merTimer = 0, merPaused = false, merPick = -1, merMesh = null, merBorder = null, merPos = null, merLogShown = 0;
+const merLayer = new THREE.Group(); merLayer.renderOrder = 3; globe.add(merLayer);
+const merOn = () => $('#lyGame').checked;
+async function merLoad() {
+  if (MC) return MC;
+  const d = await fetch('data/game/cells.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
+  if (!d || !Array.isArray(d.cells) || !d.cells.length) throw Error('no cells');
+  MC = d; merPos = MC.cells.map(c => v3(c.lo, c.la));
+  // one fan of triangles per cell, coloured by owner through a 4-channel colour attribute
+  const pos = [], idx = [];
+  MC.cells.forEach((c, i) => {
+    c.v0 = pos.length / 3; const ctr = v3(c.lo, c.la, 1.0011); pos.push(ctr.x, ctr.y, ctr.z);
+    for (const [lo, la] of c.k) { const p = v3(lo, la, 1.0011).lerp(ctr, 0.06); pos.push(p.x, p.y, p.z); }
+    c.vn = 1 + c.k.length;
+    for (let j = 0; j < c.k.length; j++) idx.push(c.v0, c.v0 + 1 + j, c.v0 + 1 + (j + 1) % c.k.length);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 4), 4));
+  g.setIndex(idx);
+  merMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  merMesh.renderOrder = 3; merLayer.add(merMesh);
+  return MC;
+}
+function merPaint() {
+  if (!merMesh) return;
+  const a = merMesh.geometry.attributes.color, col = a.array, cs = MER.COLORS.map(c => new THREE.Color(c));
+  MC.cells.forEach((c, i) => {
+    const o = MS ? MS.owner[i] : -1, dmg = MS && MS.dmg[i], pick = merPick === i;
+    let r = 0, g = 0, b = 0, al = 0;
+    if (o >= 0) { const k = cs[o]; r = k.r; g = k.g; b = k.b; al = dmg ? 0.16 : (o === 0 ? 0.36 : 0.3); }
+    else if (pick) { r = 1; g = 1; b = 1; al = 0.55; }
+    else if (c.w) { r = 1; g = 0.85; b = 0.3; al = 0.16; }
+    for (let j = 0; j < c.vn; j++) { const q = (c.v0 + j) * 4; col[q] = r; col[q + 1] = g; col[q + 2] = b; col[q + 3] = j ? al : al * 1.25; }
+  });
+  a.needsUpdate = true;
+  // borders between different owners
+  if (merBorder) { merLayer.remove(merBorder); merBorder.geometry.dispose(); merBorder = null; }
+  if (MS) {
+    const seg = [], cc = [];
+    MC.cells.forEach((c, i) => {
+      const o = MS.owner[i]; if (o < 0) return;
+      const k = cs[o];
+      for (let j = 0; j < c.k.length; j++) {
+        // the edge shared with a neighbour lies between corners j and j+1; draw it when the neighbour there belongs to someone else
+        const a1 = c.k[j], a2 = c.k[(j + 1) % c.k.length], mid = v3((a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2);
+        let other = -2, best = 9;
+        for (const n of c.n) { const d = merPos[n].distanceToSquared(mid); if (d < best) { best = d; other = MS.owner[n]; } }
+        if (best > 0.0016) other = -2;
+        if (other === o) continue;
+        const p1 = v3(a1[0], a1[1], 1.0013), p2 = v3(a2[0], a2[1], 1.0013);
+        seg.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z); cc.push(k.r, k.g, k.b, k.r, k.g, k.b);
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3));
+    merBorder = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
+    merBorder.renderOrder = 4; merLayer.add(merBorder);
+  }
+  dirty = true;
+}
+function merCellAt(cx, cy) {
+  const ll = pick(cx, cy); if (!ll || !MC) return -1;
+  const p = v3(ll[0], ll[1]); let best = -1, bd = 0.0016;
+  for (let i = 0; i < MC.cells.length; i++) { const d = merPos[i].distanceToSquared(p); if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+const fmtG = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : String(n);
+function merPanel() {
+  const el = $('#game'); el.hidden = !merOn(); if (!merOn()) return;
+  if (!MS) {
+    el.innerHTML = `<div class="ghead"><h2>Meridian</h2><button class="ib mini" id="gClose" aria-label="Turn the game off" title="Turn the game off">&#10005;</button></div>
+      <p class="kn gintro">Grow your territory across the globe against computer players. Gold comes from the land you hold and from interest on what you save. Richer, denser and forested land pays more, and every start area is worth the same.</p>
+      <div class="grow"><label for="gBots">Rivals</label><select id="gBots">${[2, 3, 4, 5, 6, 7].map(n => `<option${n === 5 ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <label for="gLevel">Bots</label><select id="gLevel"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></div>
+      <div class="grow"><label for="gEra">Starting era</label><select id="gEra">${MER.EPOCHS.slice(0, 7).map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select></div>
+      <p class="kn" id="gPickNote">${merPick >= 0 ? `Start: ${esc(MC.cells[merPick].co || 'unnamed land')}.` : 'Click land on the globe to choose where you start, or start somewhere random.'}</p>
+      <div class="grow"><button class="tb" id="gStart">${merPick >= 0 ? 'Start here' : 'Random start'}</button></div>`;
+    $('#gStart').onclick = merStart; $('#gClose').onclick = () => { $('#lyGame').checked = false; merToggle(); };
+    return;
+  }
+  const me = MS.players[0], k = MER.epochCost(me), tl = Math.max(0, MER.TRUCE_TICKS - MS.tick);
+  const rank = MS.players.slice().sort((a, b) => b.cells - a.cells || a.id - b.id);
+  el.innerHTML = `<div class="ghead"><h2>Meridian</h2><span class="kn" id="gClock"></span><button class="ib mini" id="gClose" aria-label="Turn the game off" title="Turn the game off">&#10005;</button></div>
+    ${MS.over ? `<p class="gover">${MS.over.win ? 'You win! You hold the most land on Earth.' : me.alive ? `${esc(MS.players[MS.over.who].name)} won this one.` : 'You were knocked out.'}</p>` : ''}
+    <div class="gstats"><span><b id="gGold"></b> gold</span><span><b id="gInc"></b>/s</span><span><b id="gCells"></b> areas</span><span>rank <b id="gRank"></b></span></div>
+    <div class="grow"><span id="gEpoch"></span><button class="tb" id="gAdv"></button></div>
+    <div class="grow"><label for="gPct">Send</label><input type="range" id="gPct" min="10" max="100" step="5" value="${merPct}"><span id="gPctV">${merPct}%</span></div>
+    <p class="kn" id="gHint">${tl ? `Truce for ${Math.ceil(tl / 5)} s: claim wild land now.` : 'Click wild land or a rival next to you to send gold at it.'}</p>
+    <ol class="glb">${rank.map(p => `<li class="${p.alive ? '' : 'out'}"><span class="dot" style="color:#${new THREE.Color(p.color).getHexString()}"></span>${esc(p.name)}<small>${p.cells} · ${esc(MER.EPOCHS[p.epoch].replace(' Age', ''))}</small></li>`).join('')}</ol>
+    <ul class="glog" id="gLog"></ul>
+    <div class="grow"><button class="tb" id="gPause">${merPaused ? 'Resume' : 'Pause'}</button><button class="tb" id="gNew">New game</button></div>`;
+  $('#gPct').oninput = e => { merPct = +e.target.value; $('#gPctV').textContent = merPct + '%'; };
+  $('#gAdv').onclick = () => { MER.command(MS, { p: 0, n: merSeq++, t: 'epoch' }); };
+  $('#gPause').onclick = () => { merPaused = !merPaused; merPanel(); };
+  $('#gNew').onclick = () => { merStop(); MS = null; merPick = -1; merPaint(); merPanel(); };
+  $('#gClose').onclick = () => { $('#lyGame').checked = false; merToggle(); };
+  merLogShown = -1; merStats();
+}
+let merPct = 40, merSeq = 0;
+function merStats() {
+  if (!MS || $('#game').hidden || !$('#gGold')) return;
+  const me = MS.players[0], k = MER.epochCost(me);
+  $('#gGold').textContent = fmtG(me.gold); $('#gInc').textContent = fmtG(me.income * 5); $('#gCells').textContent = me.cells;
+  $('#gEpoch').textContent = MER.EPOCHS[me.epoch];
+  $('#gRank').textContent = `${1 + MS.players.filter(p => p.cells > me.cells).length} of ${MS.players.length}`;
+  const adv = $('#gAdv'); adv.textContent = k ? `Advance: ${fmtG(k)}` : 'Final era'; adv.disabled = !k || me.gold < k || !!MS.over || !me.alive;
+  const s = Math.floor(MS.tick / 5); $('#gClock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  if (MS.log.length !== merLogShown) { merLogShown = MS.log.length; $('#gLog').innerHTML = MS.log.slice(-3).reverse().map(x => `<li>${esc(x[1])}</li>`).join(''); }
+}
+function merSetup() {
+  // start spots and quake reach need trigonometry, so they are worked out here, outside the simulation
+  const bots = +$('#gBots').value, era = +$('#gEra').value, level = +$('#gLevel').value, seed = (Math.random() * 4294967296) >>> 0;
+  const ok = MC.cells.map((c, i) => i).filter(i => MC.cells[i].n.length >= 3);
+  let r = seed; const rnd = () => (r = (Math.imul(r, 1103515245) + 12345) >>> 0);
+  const seeds = [merPick >= 0 ? merPick : ok[rnd() % ok.length]];
+  while (seeds.length < bots + 1) {
+    let best = -1, bd = -1;
+    for (let t = 0; t < 80; t++) { const c = ok[rnd() % ok.length]; if (seeds.includes(c)) continue; let d = 9; for (const s of seeds) d = Math.min(d, merPos[c].distanceTo(merPos[s])); if (d > bd) { bd = d; best = c; } }
+    seeds.push(best);
+  }
+  const quakes = [];
+  for (const q of QUAKES) {
+    if (q.m < 5) continue;
+    const p = v3(q.lo, q.la), rad = strongKm(q.m) / 6371 + 0.02, hit = [];
+    for (let i = 0; i < MC.cells.length; i++) if (merPos[i].angleTo(p) <= rad) hit.push(i);
+    if (hit.length) quakes.push([q.p.replace(/^.*\bof\s+/, '') || 'a fault', hit]);
+  }
+  const slow = [];
+  for (const st of stormNow) { const p = v3(st.lo, st.la); for (let i = 0; i < MC.cells.length; i++) if (merPos[i].angleTo(p) < 0.1) slow.push(i); }
+  return { seed, bots, era, level, seeds, quakes, slow };
+}
+function merStart() {
+  if (!MC) return;
+  merStop(); MS = MER.newGame(MC, merSetup()); merPick = -1; merPaused = false; merSeq = 0;
+  merPaint(); merPanel();
+  const s0 = MC.cells[MS.owner.indexOf(0)];
+  if (s0) flyTo(s0.lo, s0.la, 1.4, 1400);
+  merTimer = setInterval(merTick, MER.TICK_MS);
+}
+function merStop() { if (merTimer) clearInterval(merTimer); merTimer = 0; }
+function merTick() {
+  if (!MS || merPaused || document.hidden) return;
+  if (MS.over) { merStop(); merPanel(); return; }
+  MER.bots(MC, MS); MER.step(MC, MS);
+  merPaint(); merStats();
+  if (MS.over || MS.tick % 25 === 0) merPanel();
+}
+function merClick(cx, cy) {
+  if (!merOn() || !MC) return false;
+  const c = merCellAt(cx, cy); if (c < 0) return false;
+  if (!MS) { merPick = c; merPaint(); merPanel(); return true; }
+  if (MS.over || !MS.players[0].alive) return true;
+  const o = MS.owner[c]; if (o === 0) return true;
+  const hint = $('#gHint');
+  if (o > 0 && MS.tick < MER.TRUCE_TICKS) { if (hint) hint.textContent = 'The truce is still on: claim wild land for now.'; return true; }
+  MER.command(MS, { p: 0, n: merSeq++, t: 'attack', target: o, pct: merPct });
+  if (hint) hint.textContent = o < 0 ? `Sending ${merPct}% of your gold into wild land.` : `Sending ${merPct}% of your gold against ${MS.players[o].name}.`;
+  return true;
+}
+function merHover(cx, cy) {
+  if (!merOn() || !MC) return null;
+  const c = merCellAt(cx, cy); if (c < 0) return null;
+  const cell = MC.cells[c], o = MS ? MS.owner[c] : -1;
+  const who = o >= 0 ? MS.players[o].name : 'wild land', cost = MS && o !== 0 ? ` · about ${fmtG(MER.cellCost(MC, MS, MS.players[0], c, 0))} gold to take` : '';
+  return `<b>${esc(cell.co || 'Unnamed land')}</b> <span>· ${esc(who)} · pays ${cell.val}${cell.w ? ' (wonder or landmark)' : ''}${cost}</span>`;
+}
+async function merToggle() {
+  if (merOn()) {
+    try { await merLoad(); } catch (e) { $('#game').hidden = false; $('#game').innerHTML = '<p class="kn">The game map could not load.</p>'; return; }
+    merLayer.visible = true; merPaint(); merPanel();
+    if (MS && !MS.over && !merTimer) merTimer = setInterval(merTick, MER.TICK_MS);
+  } else { merStop(); merLayer.visible = false; $('#game').hidden = true; dirty = true; }
+}
+
+$('#lyGame').onchange = merToggle;
 init().catch(err => { loadEl.className = ''; loadEl.textContent = 'The map could not load: ' + err.message; });
 }
 </script>
