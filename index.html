@@ -1853,7 +1853,7 @@ const MER = (() => {
   // how many steps past your own land it can go, and upkeep
   const UNITS = {
     inf: { cost: 40, atk: 4, hp: 10, ctrl: 4, spd: 5, range: 2, up: 1 },
-    arm: { cost: 150, atk: 4, hp: 36, ctrl: 4, spd: 4, range: 3, up: 4 }
+    arm: { cost: 100, atk: 9, hp: 40, ctrl: 6, spd: 4, range: 3, up: 2 }
   };
   // aircraft fly from a base, attack hard but claim little, and must fly back to a base before their fuel runs out
   const AIR = { cost: 300, atk: 14, hp: 20, ctrl: 1, speed: 70, fuel: 70, fuelEra: 12, up: 3, era: 5, refuel: 20 };
@@ -1875,9 +1875,9 @@ const MER = (() => {
     inf: ['Warriors', 'Spearmen', 'Legionaries', 'Men-at-arms', 'Musketeers', 'Riflemen', 'Infantry', 'Infantry', 'Exo-infantry'],
     arm: ['Raiders', 'Chariots', 'Cavalry', 'Knights', 'Dragoons', 'Tanks', 'Tanks', 'Tanks', 'Hover tanks']
   };
-  const START_VALUE = 60, START_GOLD = 1500, WIN_PCT = 60, QUAKE_EVERY = 250, DAMAGE_TICKS = 150, TRUCE_TICKS = 300;
+  const START_VALUE = 60, START_GOLD = 1500, WIN_PCT = 55, QUAKE_EVERY = 250, DAMAGE_TICKS = 150, TRUCE_TICKS = 450;
   // tuning knobs
-  const T = { INCOME_DIV: 5, INTEREST_BP: 3, CAPV: 30, GARRISON: 200, UPKEEP_DIV: 8, SQUAD: 8, MAX_STACKS: 40, SEA_STEP: 3, HOME_BONUS: 125, SEARCH: 14 };
+  const T = { INCOME_DIV: 5, INTEREST_BP: 3, CAPV: 45, GARRISON: 1200, UPKEEP_DIV: 8, SQUAD: 8, MAX_STACKS: 40, SEA_STEP: 3, HOME_BONUS: 150, SEARCH: 14 };
   const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0); };
   function newGame(C, opt) {
     // C: cells data; opt: { seed, bots, era, level, seeds: [start cell per player], quakes: [[label, [cells]]], slow: [cells] }
@@ -2027,7 +2027,9 @@ const MER = (() => {
       const mode = MODES.includes(cmd.mode) ? cmd.mode : p.stance;
       if (p.stacks >= T.MAX_STACKS) {
         // at the squad limit new troops join a squad already standing there
-        const here = S.units.find(u => u.p === p.id && u.cell === cell && !u.aboard && !u.path.length) || S.units.find(u => u.p === p.id && u.cell === cell && !u.aboard);
+        // or, failing that, reinforce the player's biggest squad standing on their own land
+        let here = S.units.find(u => u.p === p.id && u.cell === cell && !u.aboard && !u.path.length) || S.units.find(u => u.p === p.id && u.cell === cell && !u.aboard);
+        if (!here) for (const u of S.units) if (u.p === p.id && !u.aboard && S.owner[u.cell] === p.id && (!here || size(u) > size(here))) here = u;
         if (!here) return;
         p.gold -= cost; here[type] += n; return;
       }
@@ -2165,10 +2167,12 @@ const MER = (() => {
       }
       // automatic training: 1 infantry, 2 mixed, 3 mostly armor; saves up for the next era first
       if (p.auto) {
-        const reserve = 300 + Math.floor(epochCost(p) / 3);
+        const reserve = 300 + Math.floor(epochCost(p) * 4 / 5);
         const arm = p.auto === 3 ? (S.tick + p.id) % 4 !== 0 : p.auto === 2 && (S.tick + p.id) % 3 === 0;
-        const cost = arm ? UNITS.arm.cost * 2 : UNITS.inf.cost * T.SQUAD;
-        if (p.gold >= reserve + cost && p.income > p.upkeep) apply(C, S, { p: p.id, t: 'build', type: arm ? 'arm' : 'inf', count: arm ? 2 : T.SQUAD, cell: p.home });
+        // spend a quarter of the spare gold each time, in squads of at least the usual size
+        const unit = arm ? UNITS.arm.cost : UNITS.inf.cost, min = arm ? 2 : T.SQUAD;
+        const count = Math.max(min, Math.min(50, Math.floor((p.gold - reserve) / unit / 4)));
+        if (p.gold >= reserve + unit * count && p.income > p.upkeep) apply(C, S, { p: p.id, t: 'build', type: arm ? 'arm' : 'inf', count, cell: p.home });
       }
     }
     recount(C, S);
@@ -2297,8 +2301,8 @@ const MER = (() => {
           else if (foeU.length) { const e = Math.floor(d / foeU.length); foeU.forEach(u => addHit(uHit, u, e)); }
           else if (foeF.length) { const e = Math.floor(d / foeF.length); foeF.forEach(f => S.seaHitF.set(f, (S.seaHitF.get(f) || 0) + e)); }
           for (const f of foeF) addHit(wHit, w, roll(Math.floor(f.ws * SHIP.atk * POW[S.players[f.p].epoch] / 5)));
-          // ground fire: a tenth of the squads' strength, plus the base's guns
-          for (const u of foeU) addHit(wHit, w, roll(Math.floor((u.inf * UNITS.inf.atk + u.arm * UNITS.arm.atk) * POW[S.players[u.p].epoch] / 10)));
+          // ground fire: a quarter of the squads' strength, plus the base's guns
+          for (const u of foeU) addHit(wHit, w, roll(Math.floor((u.inf * UNITS.inf.atk + u.arm * UNITS.arm.atk) * POW[S.players[u.p].epoch] / 4)));
           const b = baseAt(S, c); if (b && b.p !== w.p) addHit(wHit, w, roll(BASE.aa * POW[S.players[b.p].epoch]));
         }
         // aircraft waiting at a base fight enemy aircraft overhead
@@ -2413,17 +2417,17 @@ const MER = (() => {
     S.units = S.units.filter(u => S.players[u.p].alive); S.wings = S.wings.filter(w => S.players[w.p].alive); S.fleets = S.fleets.filter(f => S.players[f.p].alive); S.guns = S.guns.filter(g => S.players[g.p].alive); S.bases = S.bases.filter(b => S.players[b.p].alive);
     const land = S.N, alive = S.players.filter(p => p.alive);
     const top = alive.slice().sort((a, b) => b.cells - a.cells || a.id - b.id)[0];
-    if (!S.players[0].alive) S.over = { win: false, who: top ? top.id : -1 };
+    if (!S.players[0].alive && !S.watch) S.over = { win: false, who: top ? top.id : -1 };
     else if (alive.length === 1 || top.cells * 100 >= land * WIN_PCT) S.over = { win: top.id === 0, who: top.id };
     S.tick++;
   }
   // computer players: advance eras and send big squads at the weakest neighbour's land
   function bots(C, S) {
-    const lv = S.level, every = [25, 15, 8][lv];
+    const lv = S.level, every = [40, 25, 15][lv];
     for (const p of S.players) {
       if (!p.bot || !p.alive || (S.tick + p.id * 3) % every) continue;
       const r = S.rnd() % 100, k = epochCost(p);
-      if (k && p.gold >= k * (lv === 2 ? 11 : 13) / 10 && r < 45) { command(S, { p: p.id, n: 0, t: 'epoch' }); continue; }
+      if (k && p.gold >= k && r < [25, 40, 60][lv]) { command(S, { p: p.id, n: 0, t: 'epoch' }); continue; }
       // bases near the front, and aircraft once they can be built
       const myBases = S.bases.filter(b => b.p === p.id);
       if (r < 12 && p.gold > BASE.cost * 2 && myBases.length < 2 + lv) {
@@ -2435,7 +2439,7 @@ const MER = (() => {
         }
         if (bc >= 0) { command(S, { p: p.id, n: 1, t: 'base', cell: bc }); continue; }
       }
-      if (p.epoch >= AIR.era && myBases.length && p.gold > 1500 + Math.floor(k / 3) && r < 40) command(S, { p: p.id, n: 2, t: 'air', count: 2, cell: myBases[S.tick % myBases.length].cell });
+      if (p.epoch >= AIR.era && myBases.length && p.gold > 1500 + Math.floor(k / 3) && r < 40 && p.planes * 4 < p.troops) command(S, { p: p.id, n: 2, t: 'air', count: 2, cell: myBases[S.tick % myBases.length].cell });
       const port = myBases.find(b => S.coastOf[b.cell].length);
       if (port && r >= 40 && r < 52 && p.gold > 1200 + Math.floor(k / 3) && S.fleets.filter(f => f.p === p.id).length < 3) command(S, { p: p.id, n: 4, t: 'ship', type: p.epoch >= CARRIER.era && r < 44 ? 'carrier' : 'war', count: p.epoch >= CARRIER.era && r < 44 ? 1 : 3, cell: port.cell });
       if (!port && r >= 40 && r < 50 && p.gold > BASE.cost * 2 && myBases.length < BASE.max) {
