@@ -241,7 +241,7 @@ body.tmin #load.side{bottom:76px}
     <h3>Nature and landmarks</h3>
     <p>Green marks dense forest: the tropical, mangrove, conifer and boreal forest ecoregions of Ecoregions 2017 by RESOLVE (CC BY 4.0). Broadleaf woodland regions that are now mostly farmland are left out. Green squares mark geological wonders and gold diamonds mark famous landmarks. Their photos load from Wikipedia and Wikimedia Commons when you open one, each with its author and license.</p>
     <h3>Meridian</h3>
-    <p>A solo expansion game on the globe, turned on under Layers. Land is split into about 2,000 areas that follow real country borders and coastlines. Each pays gold based on its country's income per person and population density, plus forest and wonder or landmark bonuses. Every player starts with land of the same total value, so a poorer start gives a bigger area. You train infantry and armor with gold and send squads to claim land; they can only go a few areas past your own land. Infantry are cheap and claim land fast, armor costs more and takes far more damage, and every troop costs upkeep. Ships, built at a base on the coast, fight at sea, shell the coast and carry squads over the water; from the Modern era carriers serve as bases for aircraft at sea. Bases let defenders hold harder and shoot at aircraft. From the Industrial era you can build aircraft, which hit hard but claim little land, and must fly back to a base before their fuel runs out. Advancing an era makes your troops stronger, at a steep price. Real earthquakes from the past week can strike, and live storms slow expansion. The game runs the same way from the same seed and moves, ready for multiplayer later.</p>
+    <p>A solo expansion game on the globe, turned on under Layers. Land is split into about 2,000 areas that follow real country borders and coastlines. Each pays gold based on its country's income per person and population density, plus forest and wonder or landmark bonuses. Every player starts with land of the same total value, so a poorer start gives a bigger area. You train infantry and armor with gold and send squads to claim land; they can only go a few areas past your own land. Infantry are cheap and claim land fast, armor costs more and takes far more damage, and every troop costs upkeep. Ships, built at a base on the coast, fight at sea, shell the coast and carry squads over the water; from the Modern era carriers serve as bases for aircraft at sea. Bases let defenders hold harder and shoot at aircraft. Guns placed on your land shell enemy squads a few areas away, and rocket artillery reaches further. From the Modern era missiles stored at your bases can hit anywhere, wiping out most troops where they land and leaving the land wild; from the Information era bases can shoot them down half the time. Tap a rival area to send every idle squad there at once, aim your guns or fire a missile. From the Industrial era you can build aircraft, which hit hard but claim little land, and must fly back to a base before their fuel runs out. Advancing an era makes your troops stronger, at a steep price. Real earthquakes from the past week can strike, and live storms slow expansion. The game runs the same way from the same seed and moves, ready for multiplayer later.</p>
     <h3>Earthquakes</h3>
     <p id="aboutQuakes">Earthquakes above magnitude 3.0 from the past week, from the USGS Earthquake Hazards Program. The page checks for new ones every 10 minutes. Circle size and color follow magnitude. When you select one, an animated wave shows its reach: the outer ring is roughly how far people could feel it, and the inner ring roughly where shaking could be strong. Both are rough estimates from magnitude alone, not USGS shaking maps.</p>
     <h3>Storms</h3>
@@ -1863,6 +1863,13 @@ const MER = (() => {
   // ships sail between sea points; warships fight, shell the coast and carry troops; carriers are floating air bases
   const SHIP = { cost: 400, atk: 10, hp: 60, speed: 30, cap: 10, up: 3 };
   const CARRIER = { cost: 1500, hp: 150, era: 6, up: 10 };
+  // artillery: guns placed on your land that shell enemy squads a few areas away; rocket artillery reaches further
+  const ART = { cost: 600, atk: 6, era: 2, up: 4 };
+  const ART_NAMES = ['', '', 'Catapults', 'Trebuchets', 'Cannons', 'Artillery', 'Rocket artillery', 'Rocket artillery', 'Railguns'];
+  const artRange = e => 1 + (e >= 4 ? 1 : 0) + (e >= 6 ? 1 : 0) + (e >= 8 ? 1 : 0);
+  // missiles: stored at your bases, they reach anywhere, wipe out most troops where they land and leave the land wild;
+  // from the Information era bases near the target can shoot them down half the time
+  const MIS = { cost: 5000, era: 6, speed: 120, kill: 80, ruin: 300, shield: 7 };
   const SHIP_NAMES = ['Rafts', 'Galleys', 'Triremes', 'Cogs', 'Galleons', 'Ironclads', 'Destroyers', 'Destroyers', 'Hover frigates'];
   const UNIT_NAMES = {
     inf: ['Warriors', 'Spearmen', 'Legionaries', 'Men-at-arms', 'Musketeers', 'Riflemen', 'Infantry', 'Infantry', 'Exo-infantry'],
@@ -1877,14 +1884,14 @@ const MER = (() => {
     // Anything that needs trigonometry (start spots, quake reach) is worked out before the game and passed in,
     // so the simulation itself only does integer steps.
     const N = C.cells.length, rnd = mulberry(opt.seed >>> 0);
-    const S = { era0: opt.era, tick: 0, seed: opt.seed >>> 0, rnd, N, xyz: opt.xyz, owner: new Int16Array(N).fill(-1), dmg: new Uint16Array(N), slow: new Uint8Array(N), players: [], units: [], bases: [], wings: [], fleets: [], nextId: 1, queue: [], log: [], over: null, era: opt.era, level: opt.level, quakes: opt.quakes || [], qi: 0 };
+    const S = { era0: opt.era, tick: 0, seed: opt.seed >>> 0, rnd, N, xyz: opt.xyz, owner: new Int16Array(N).fill(-1), dmg: new Uint16Array(N), slow: new Uint8Array(N), players: [], units: [], bases: [], wings: [], fleets: [], guns: [], flights: [], blasts: [], nextId: 1, queue: [], log: [], over: null, era: opt.era, level: opt.level, quakes: opt.quakes || [], qi: 0 };
     for (const c of opt.slow || []) S.slow[c] = 1;
     // sea points are numbered after the land areas; coast links tie areas to nearby sea points
     const sea = C.sea || { nodes: [], n: [], coast: [] };
     S.M = sea.nodes.length; S.coastOf = Array.from({ length: N }, () => []); S.landOf = Array.from({ length: S.M }, () => []);
     for (const [c, i] of sea.coast) { S.coastOf[c].push(N + i); S.landOf[i].push(c); }
     const np = 1 + opt.bots, seeds = opt.seeds.slice(0, np);
-    for (let i = 0; i < np; i++) S.players.push({ id: i, name: NAMES[i], color: COLORS[i], gold: START_GOLD, epoch: opt.era, era0: opt.era, alive: true, cells: 0, income: 0, upkeep: 0, troops: 0, stacks: 0, bot: i > 0, home: seeds[i], auto: i > 0 ? 2 : 1, stance: 'expand' });
+    for (let i = 0; i < np; i++) S.players.push({ id: i, name: NAMES[i], color: COLORS[i], gold: START_GOLD, epoch: opt.era, era0: opt.era, alive: true, cells: 0, income: 0, upkeep: 0, troops: 0, stacks: 0, bot: i > 0, home: seeds[i], auto: i > 0 ? 2 : 1, stance: 'expand', missiles: 0 });
     // grow each start area to the same total value, round robin, so poor land gives a bigger area
     const frontier = seeds.map(s => [s]), sum = seeds.map(() => 0), seen = new Uint8Array(N);
     let growing = true;
@@ -1911,12 +1918,13 @@ const MER = (() => {
     S.units.push(u); return u;
   }
   function recount(C, S) {
-    for (const p of S.players) { p.cells = 0; p.income = 0; p.upkeep = 0; p.troops = 0; p.stacks = 0; p.planes = 0; p.nb = 0; p.ships = 0; }
+    for (const p of S.players) { p.cells = 0; p.income = 0; p.upkeep = 0; p.troops = 0; p.stacks = 0; p.planes = 0; p.nb = 0; p.ships = 0; p.guns = 0; }
     for (let c = 0; c < S.N; c++) { const o = S.owner[c]; if (o < 0) continue; const p = S.players[o]; p.cells++; if (!S.dmg[c]) p.income += C.cells[c].val; }
     for (const u of S.units) { const p = S.players[u.p]; if (u.aboard) { p.upkeep += u.inf * UNITS.inf.up + u.arm * UNITS.arm.up; p.troops += u.inf + u.arm; continue; } p.upkeep += u.inf * UNITS.inf.up + u.arm * UNITS.arm.up; p.troops += u.inf + u.arm; p.stacks++; }
     for (const w of S.wings) { const p = S.players[w.p]; p.upkeep += w.n * AIR.up; p.planes = (p.planes || 0) + w.n; }
     for (const b of S.bases) S.players[b.p].nb = (S.players[b.p].nb || 0) + 1;
     for (const f of S.fleets) { const p = S.players[f.p]; p.upkeep += f.ws * SHIP.up + f.cv * CARRIER.up; p.ships += f.ws + f.cv; }
+    for (const g of S.guns) { const p = S.players[g.p]; p.upkeep += g.n * ART.up; p.guns += g.n; }
     for (const p of S.players) { p.income = Math.floor(p.income / T.INCOME_DIV); p.upkeep = Math.floor(p.upkeep / T.UPKEEP_DIV); } // gold per tick
   }
   const epochCost = p => p.epoch < EPOCHS.length - 1 ? COST[p.epoch - p.era0] : 0;
@@ -1999,6 +2007,11 @@ const MER = (() => {
     }
     return null;
   }
+  function within(C, S, c0, k) {
+    const d = new Map([[c0, 0]]), q = [c0];
+    for (let i = 0; i < q.length; i++) { const c = q[i]; if (d.get(c) >= k) continue; for (const list of [C.cells[c].n, C.cells[c].s]) for (const n of list) if (!d.has(n)) { d.set(n, d.get(c) + 1); q.push(n); } }
+    return q;
+  }
   const seaStep = (S, a, b) => Math.max(1, Math.ceil(gap(S, a, b) / SHIP.speed));
   function command(S, cmd) { S.queue.push(cmd); }
   function apply(C, S, cmd) {
@@ -2080,6 +2093,33 @@ const MER = (() => {
         u.aboard = f.id; u.path = []; u.prog = 0; u.cap = 0; f.cargo.push(u.id);
       }
       f.path = path; f.prog = 0; f.target = target;
+    } else if (cmd.t === 'gun') {
+      const c = cmd.cell | 0, n = Math.max(1, Math.min(5, cmd.count | 0));
+      if (p.epoch < ART.era || p.gold < ART.cost * n || !(c >= 0 && c < S.N) || S.owner[c] !== p.id) return;
+      p.gold -= ART.cost * n;
+      const g = S.guns.find(x => x.p === p.id && x.cell === c);
+      if (g) g.n += n; else S.guns.push({ id: S.nextId++, p: p.id, cell: c, n, aim: -1, reach: null, re: -1 });
+    } else if (cmd.t === 'aim') {
+      const c = cmd.cell | 0; if (!(c >= 0 && c < S.N)) return;
+      for (const g of S.guns) if (g.p === p.id) g.aim = c;
+    } else if (cmd.t === 'missile') {
+      if (p.epoch < MIS.era || p.gold < MIS.cost || !S.bases.some(b => b.p === p.id)) return;
+      p.gold -= MIS.cost; p.missiles++;
+    } else if (cmd.t === 'launch') {
+      const to = cmd.cell | 0;
+      if (!p.missiles || S.tick < TRUCE_TICKS || !(to >= 0 && to < S.N) || S.owner[to] === p.id) return;
+      const nb = nearestBase(S, p.id, to, -1); if (!nb || nb[0].ship) { const b = S.bases.find(x => x.p === p.id); if (!b) return; }
+      const from = nb && !nb[0].ship ? nb[0].cell : S.bases.find(x => x.p === p.id).cell;
+      p.missiles--; S.flights.push({ id: S.nextId++, p: p.id, from, to, t: 0, leg: Math.max(1, Math.ceil(gap(S, from, to) / MIS.speed)) });
+      S.log.push([S.tick, `${p.name} launched a missile at ${C.cells[to].co || 'an area'}`]);
+    } else if (cmd.t === 'rally') {
+      // every idle squad within reach marches on one area together
+      const to = cmd.cell | 0; if (!(to >= 0 && to < S.N)) return;
+      for (const u of S.units) {
+        if (u.p !== p.id || u.aboard || u.path.length || !size(u)) continue;
+        const path = route(C, S, u.cell, to, 10); if (!path) continue;
+        u.path = path; u.prog = 0; u.cap = 0; u.mode = 'move';
+      }
     } else if (cmd.t === 'auto') {
       p.auto = Math.max(0, Math.min(3, cmd.v | 0));
     } else if (cmd.t === 'stance') {
@@ -2270,6 +2310,42 @@ const MER = (() => {
       for (const [w, d] of wHit) { w.wd += d; const k = Math.min(w.n, Math.floor(w.wd / AIR.hp)); w.n -= k; w.wd -= k * AIR.hp; if (!w.n) w.wd = 0; }
       S.airHits = uHit;
     } else S.airHits = null;
+    // artillery: each battery shells the enemy squads it can reach, its aim first, else the biggest group
+    S.gunHits = new Map(); S.shots = [];
+    if (war) for (const g of S.guns) {
+      const pl = S.players[g.p];
+      if (g.re !== pl.epoch) { g.reach = within(C, S, g.cell, artRange(pl.epoch)); g.re = pl.epoch; }
+      let tc = -1, best = 0;
+      const foesAt = c => (at.get(c) || []).filter(u => u.p !== g.p && size(u) > 0);
+      if (g.aim >= 0 && g.reach.includes(g.aim) && foesAt(g.aim).length) tc = g.aim;
+      else for (const c of g.reach) { const n = foesAt(c).reduce((a, u) => a + size(u), 0); if (n > best) { best = n; tc = c; } }
+      if (tc < 0) continue;
+      const d1000 = g.n * ART.atk * POW[pl.epoch], d = Math.floor(d1000 / 1000) + ((S.rnd() % 1000) < d1000 % 1000 ? 1 : 0);
+      const foes = foesAt(tc), e = Math.floor(d / foes.length);
+      foes.forEach(u => S.gunHits.set(u, (S.gunHits.get(u) || 0) + e));
+      S.shots.push([g.cell, tc]);
+    }
+    // missiles in flight
+    for (const m of S.flights) {
+      if (++m.t < m.leg) continue;
+      m.done = true;
+      const o = S.owner[m.to], tgt = o >= 0 ? S.players[o] : null;
+      if (tgt && tgt.epoch >= MIS.shield && S.bases.some(b => b.p === o && (b.cell === m.to || C.cells[m.to].n.includes(b.cell))) && S.rnd() % 100 < 50) {
+        S.log.push([S.tick, `${tgt.name} shot down a missile over ${C.cells[m.to].co || 'their land'}`]); continue;
+      }
+      const hit = [m.to, ...C.cells[m.to].n];
+      for (const c of hit) {
+        for (const u of at.get(c) || []) { u.inf -= Math.floor(u.inf * MIS.kill / 100); u.arm -= Math.floor(u.arm * MIS.kill / 100); }
+        S.dmg[c] = MIS.ruin;
+      }
+      S.bases = S.bases.filter(b => b.cell !== m.to); S.guns = S.guns.filter(g => g.cell !== m.to);
+      for (const w of S.wings) if ((w.state === 'idle' || w.state === 'refuel') && w.base === m.to && !w.ship) w.n = 0;
+      if (o >= 0) S.owner[m.to] = -1;
+      S.blasts.push([m.to, S.tick]);
+      S.log.push([S.tick, `A missile from ${S.players[m.p].name} hit ${C.cells[m.to].co || 'an area'}`]);
+    }
+    S.flights = S.flights.filter(m => !m.done);
+    S.blasts = S.blasts.filter(b => S.tick - b[1] < 25);
     // battles: squads of different players in the same area fight; defenders on their own land hit harder
     if (war) {
       const hits = new Map();
@@ -2287,6 +2363,7 @@ const MER = (() => {
       }
       if (S.airHits) for (const [u, d] of S.airHits) hits.set(u, (hits.get(u) || 0) + d);
       if (S.seaHits) for (const [u, d] of S.seaHits) hits.set(u, (hits.get(u) || 0) + d);
+      for (const [u, d] of S.gunHits) hits.set(u, (hits.get(u) || 0) + d);
       for (const [f, d] of S.seaHitF) { f.wd += d; while (f.wd >= SHIP.hp && f.ws) { f.ws--; f.wd -= SHIP.hp; } while (!f.ws && f.wd >= CARRIER.hp && f.cv) { f.cv--; f.wd -= CARRIER.hp; } if (!f.ws && !f.cv) f.wd = 0; }
       for (const [w, d] of hits) {
         const hi = w.inf * UNITS.inf.hp, ha = w.arm * UNITS.arm.hp, tot = hi + ha; if (!tot) continue;
@@ -2307,7 +2384,8 @@ const MER = (() => {
       u.cap += Math.floor(ctl * POW[S.players[u.p].epoch] / 100);
       if (u.cap >= claimNeed(C, S, S.players[u.p], u.cell)) { S.owner[u.cell] = u.p; u.cap = 0; }
     }
-    // a base falls with its area
+    // guns and bases fall with their area
+    S.guns = S.guns.filter(g => S.owner[g.cell] === g.p);
     S.bases = S.bases.filter(b => { if (S.owner[b.cell] === b.p) return true; S.log.push([S.tick, `${S.players[b.p].name} lost a base`]); return false; });
     for (const w of S.wings) if (w.n && (w.state === 'idle' || w.state === 'refuel') && !(w.ship ? S.fleets.some(f => f.id === w.ship && f.cv > 0) : S.bases.some(b => b.cell === w.base && b.p === w.p))) { w.fuel = Math.max(w.fuel, 12); w.state = 'over'; w.to = w.base; goHome(S, w); }
     S.wings = S.wings.filter(w => w.n > 0);
@@ -2332,7 +2410,7 @@ const MER = (() => {
     }
     recount(C, S);
     for (const p of S.players) if (p.alive && !p.cells) { p.alive = false; S.log.push([S.tick, `${p.name} was eliminated`]); }
-    S.units = S.units.filter(u => S.players[u.p].alive); S.wings = S.wings.filter(w => S.players[w.p].alive); S.fleets = S.fleets.filter(f => S.players[f.p].alive); S.bases = S.bases.filter(b => S.players[b.p].alive);
+    S.units = S.units.filter(u => S.players[u.p].alive); S.wings = S.wings.filter(w => S.players[w.p].alive); S.fleets = S.fleets.filter(f => S.players[f.p].alive); S.guns = S.guns.filter(g => S.players[g.p].alive); S.bases = S.bases.filter(b => S.players[b.p].alive);
     const land = S.N, alive = S.players.filter(p => p.alive);
     const top = alive.slice().sort((a, b) => b.cells - a.cells || a.id - b.id)[0];
     if (!S.players[0].alive) S.over = { win: false, who: top ? top.id : -1 };
@@ -2364,7 +2442,19 @@ const MER = (() => {
         // a base on the coast, so the navy has a port
         for (let c = 0; c < S.N; c++) if (S.owner[c] === p.id && S.coastOf[c].length && !baseAt(S, c)) { command(S, { p: p.id, n: 5, t: 'base', cell: c }); break; }
       }
+      // guns at the front, missiles once possible
+      if (p.epoch >= ART.era && r >= 52 && r < 60 && p.gold > 1500 + Math.floor(k / 3) && S.guns.filter(g => g.p === p.id).length < 2 + lv) {
+        let gc = -1, gv = -1;
+        for (let c = 0; c < S.N; c++) { if (S.owner[c] !== p.id) continue; let edge = 0; for (const n of C.cells[c].n) if (S.owner[n] >= 0 && S.owner[n] !== p.id) edge++; if (edge > gv) { gv = edge; gc = c; } }
+        if (gc >= 0 && gv > 0) command(S, { p: p.id, n: 7, t: 'gun', cell: gc, count: 2 });
+      }
+      if (p.epoch >= MIS.era && r >= 60 && r < 64 && p.gold > MIS.cost + 3000 && p.missiles < 2 + lv) command(S, { p: p.id, n: 8, t: 'missile' });
       if (S.tick < TRUCE_TICKS) continue;
+      if (p.missiles && r < 6 + lv * 4) {
+        // the biggest enemy squad standing on rival land
+        let mt = -1, ms = 0; for (const u of S.units) if (u.p !== p.id && !u.aboard && size(u) > ms && S.owner[u.cell] !== p.id) { ms = size(u); mt = u.cell; }
+        if (mt >= 0 && ms > 30) command(S, { p: p.id, n: 9, t: 'launch', cell: mt });
+      }
       // fleets: carry a waiting squad over the sea to wild or rival coast, or shell a rival coast
       for (const f of S.fleets) {
         if (f.p !== p.id || f.path.length || f.cargo.length || f.ws < 2) continue;
@@ -2410,12 +2500,15 @@ const MER = (() => {
     mix(S.tick); for (let c = 0; c < S.N; c++) mix(S.owner[c] + 1 + (S.dmg[c] << 8));
     for (const p of S.players) { mix(p.gold); mix(p.epoch); mix(p.alive ? 1 : 0); mix(p.auto); }
     for (const b of S.bases) { mix(b.id); mix(b.p); mix(b.cell); }
+    for (const g of S.guns) { mix(g.id); mix(g.cell); mix(g.n); mix(g.aim + 1); }
+    for (const m of S.flights) { mix(m.id); mix(m.to); mix(m.t); }
+    for (const p of S.players) mix(p.missiles);
     for (const f of S.fleets) { mix(f.id); mix(f.loc); mix(f.ws); mix(f.cv); mix(f.wd); mix(f.prog); mix(f.target + 1); for (const c of f.path) mix(c); for (const c of f.cargo) mix(c); }
     for (const w of S.wings) { mix(w.id); mix(w.n); mix(w.wd); mix(w.base); mix(w.to); mix(w.t); mix(w.fuel); mix(w.state.length); }
     for (const u of S.units) { mix(u.id); mix(u.p); mix(u.cell); mix(u.aboard || 0); mix(u.inf); mix(u.arm); mix(u.wi); mix(u.wa); mix(u.prog); mix(u.cap); for (const c of u.path) mix(c); }
     return (h >>> 0).toString(16).padStart(8, '0');
   }
-  return { route, seaStep, SHIP, CARRIER, SHIP_NAMES, padAt, seaRoute, AIR, BASE, AIR_NAMES, fuelOf, canReach, gap, legTicks, stepTicks, T, MODES, UNITS, UNIT_NAMES, TICK_MS, TRUCE_TICKS, EPOCHS, POW, COST, COLORS, NAMES, START_VALUE, newGame, step, bots, command, cellCost, claimNeed, epochCost, stateHash, rangeOf, distFromLand };
+  return { ART, ART_NAMES, artRange, MIS, route, seaStep, SHIP, CARRIER, SHIP_NAMES, padAt, seaRoute, AIR, BASE, AIR_NAMES, fuelOf, canReach, gap, legTicks, stepTicks, T, MODES, UNITS, UNIT_NAMES, TICK_MS, TRUCE_TICKS, EPOCHS, POW, COST, COLORS, NAMES, START_VALUE, newGame, step, bots, command, cellCost, claimNeed, epochCost, stateHash, rangeOf, distFromLand };
 })();
 
 // ---------- Meridian: board, panel and input ----------
@@ -2534,6 +2627,7 @@ function merPanel() {
     <div class="grow"><button class="tb" id="gInf" title="Infantry claim land fast and hit hard">+${sq} ${esc(nI)} · ${U.inf.cost * sq}</button><button class="tb" id="gArm" title="Armor hits as hard, costs more and takes far more damage">+2 ${esc(nA)} · ${U.arm.cost * 2}</button></div>
     <div class="grow"><button class="tb" id="gAir" title="${e >= MER.AIR.era ? 'Aircraft hit hard and claim little, and must fly back to a base to refuel' : 'Aircraft arrive in the Industrial era'}">${e >= MER.AIR.era ? `+2 ${esc(MER.AIR_NAMES[e])} · ${MER.AIR.cost * 2}` : 'Aircraft: Industrial era'}</button><button class="tb" id="gBase" title="Build a base on the area you selected">Base · ${MER.BASE.cost}</button></div>
     <div class="grow"><button class="tb" id="gShip" title="Warships fight at sea, shell the coast and carry troops. Built at a base on the coast">+3 ${esc(MER.SHIP_NAMES[e])} · ${MER.SHIP.cost * 3}</button>${e >= MER.CARRIER.era ? `<button class="tb" id="gCarrier" title="A carrier is a base at sea for aircraft">+1 Carrier · ${MER.CARRIER.cost}</button>` : ''}</div>
+    <div class="grow"><button class="tb" id="gGun" title="${e >= MER.ART.era ? `Guns shell enemy squads up to ${MER.artRange(e)} areas away` : 'Guns arrive in the Iron Age'}">${e >= MER.ART.era ? `+2 ${esc(MER.ART_NAMES[e])} · ${MER.ART.cost * 2}` : 'Guns: Iron Age'}</button><button class="tb" id="gMis" title="${e >= MER.MIS.era ? 'A missile reaches anywhere and wipes out most troops where it lands' : 'Missiles arrive in the Modern era'}">${e >= MER.MIS.era ? `Missile · ${MER.MIS.cost}` : 'Missiles: Modern era'}</button></div>
     <div class="grow gopt"><label for="gAuto">Auto-train</label><select id="gAuto"><option value="0">Off</option><option value="1">Infantry</option><option value="2">Mixed</option><option value="3">Mostly armor</option></select>
       <label for="gStance">New troops</label><select id="gStance"><option value="expand">Claim wild land</option><option value="attack">Attack rivals too</option><option value="hold">Hold</option></select></div>
     <div id="gSel"></div>
@@ -2555,6 +2649,8 @@ function merPanel() {
     MER.command(MS, { p: 0, n: merSeq++, t: 'ship', type, count: type === 'carrier' ? 1 : 3, cell: port });
     if (hint) hint.textContent = `Ships launched at ${MC.cells[port].co || 'your port'}. Tap them, then tap the sea or a coast to sail.`;
   };
+  $('#gGun').onclick = () => { const c = merBuildAt(); MER.command(MS, { p: 0, n: merSeq++, t: 'gun', cell: c, count: 2 }); const hint = $('#gHint'); if (hint) hint.textContent = `Guns placed in ${MC.cells[c].co || 'your area'}. They fire on their own at enemy squads in reach.`; };
+  $('#gMis').onclick = () => { MER.command(MS, { p: 0, n: merSeq++, t: 'missile' }); const hint = $('#gHint'); if (hint) hint.textContent = 'Missile ready at your bases. Tap a rival area, then fire it from there.'; };
   $('#gShip').onclick = () => ship('war'); if ($('#gCarrier')) $('#gCarrier').onclick = () => ship('carrier');
   $('#gBase').onclick = () => {
     const c = merBuildAt(), hint = $('#gHint');
@@ -2622,9 +2718,21 @@ function merSelBox() {
     return;
   }
   if (!merSel && merPick >= 0 && MS.owner[merPick] === 0) {
-    const has = MS.bases.some(b => b.cell === merPick), key = `a${merPick}|${has}`;
+    const has = MS.bases.some(b => b.cell === merPick), g = MS.guns.find(x => x.cell === merPick), key = `a${merPick}|${has}|${g ? g.n : 0}`;
     if (key === merSelShown) return; merSelShown = key;
-    box.innerHTML = `<div class="gsel"><b>${esc(MC.cells[merPick].co || 'Your area')}</b><span class="kn">pays ${MC.cells[merPick].val}${has ? ' · base' : ''} · new troops and bases go here</span></div>`;
+    box.innerHTML = `<div class="gsel"><b>${esc(MC.cells[merPick].co || 'Your area')}</b><span class="kn">pays ${MC.cells[merPick].val}${has ? ' · base' : ''}${g ? ` · ${g.n} guns` : ''} · new troops, guns and bases go here</span></div>`;
+    return;
+  }
+  if (!merSel && merPick >= 0) {
+    const o = MS.owner[merPick], me = MS.players[0], war = MS.tick >= MER.TRUCE_TICKS, key = `t${merPick}|${o}|${me.missiles}|${war}`;
+    if (key === merSelShown) return; merSelShown = key;
+    box.innerHTML = `<div class="gsel"><b>${esc(MC.cells[merPick].co || 'Unnamed land')}</b><span class="kn">${o >= 0 ? esc(MS.players[o].name) : 'wild land'} · pays ${MC.cells[merPick].val}</span>
+      <div class="grow"><button class="tb" id="gRally"${o > 0 && !war ? ' disabled' : ''} title="Every idle squad within 10 areas marches here">All idle squads go</button>${MS.guns.some(x => x.p === 0) ? '<button class="tb" id="gAim" title="Your guns fire here first when it is in reach">Aim guns</button>' : ''}${me.missiles ? `<button class="tb" id="gFire"${o === 0 || !war ? ' disabled' : ''}>Fire missile</button>` : ''}<button class="ib mini" id="gDesel" aria-label="Clear selection" title="Clear">&#10005;</button></div></div>`;
+    const hint = $('#gHint');
+    $('#gRally').onclick = () => { MER.command(MS, { p: 0, n: merSeq++, t: 'rally', cell: merPick }); if (hint) hint.textContent = 'Every idle squad within reach is marching there.'; };
+    if ($('#gAim')) $('#gAim').onclick = () => { MER.command(MS, { p: 0, n: merSeq++, t: 'aim', cell: merPick }); if (hint) hint.textContent = 'Guns in reach will fire there first.'; };
+    if ($('#gFire')) $('#gFire').onclick = () => { MER.command(MS, { p: 0, n: merSeq++, t: 'launch', cell: merPick }); if (hint) hint.textContent = 'Missile launched.'; merSelShown = ''; };
+    $('#gDesel').onclick = () => { merPick = -1; merPaint(); merSelBox(); };
     return;
   }
   const u = merUnit(merSel);
@@ -2647,6 +2755,8 @@ function merStats() {
   $('#gRank').textContent = `${1 + MS.players.filter(p => p.cells > me.cells).length} of ${MS.players.length}`;
   const adv = $('#gAdv'); adv.textContent = k ? `Advance: ${fmtG(k)}` : 'Final era'; adv.disabled = !k || me.gold < k || !!MS.over || !me.alive;
   $('#gInf').disabled = me.gold < U.inf.cost * MER.T.SQUAD || !!MS.over; $('#gArm').disabled = me.gold < U.arm.cost * 2 || !!MS.over;
+  $('#gGun').disabled = me.epoch < MER.ART.era || me.gold < MER.ART.cost * 2 || !!MS.over; $('#gMis').disabled = me.epoch < MER.MIS.era || me.gold < MER.MIS.cost || !!MS.over || !MS.bases.some(b => b.p === 0);
+  if (me.epoch >= MER.MIS.era) $('#gMis').textContent = `Missile · ${MER.MIS.cost}${me.missiles ? ` (${me.missiles} ready)` : ''}`;
   $('#gShip').disabled = me.gold < MER.SHIP.cost * 3 || !!MS.over; if ($('#gCarrier')) $('#gCarrier').disabled = me.gold < MER.CARRIER.cost || !!MS.over;
   $('#gAir').disabled = me.epoch < MER.AIR.era || me.gold < MER.AIR.cost * 2 || !!MS.over; $('#gBase').disabled = me.gold < MER.BASE.cost || !!MS.over || MS.bases.filter(b => b.p === 0).length >= MER.BASE.max;
   const s = Math.floor(MS.tick / 5); $('#gClock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -2714,6 +2824,24 @@ function merDrawUnits() {
     lctx.lineWidth = w === sw ? 3 : 1.2; lctx.strokeStyle = w === sw ? '#fff' : 'rgba(0,10,20,.85)'; lctx.stroke();
     lctx.font = '600 10px system-ui,sans-serif'; lctx.fillStyle = '#fff'; lctx.lineWidth = 3; lctx.strokeStyle = 'rgba(0,10,20,.9)'; lctx.strokeText(String(w.n), x + 11, y + 9); lctx.fillText(String(w.n), x + 11, y + 9);
     merScrW.set(w.id, [x, y]);
+  }
+  // guns: a ring with a barrel; their latest shots as faint lines
+  for (const g of MS.guns) {
+    const q = proj(merPos[g.cell]); if (!q) continue;
+    const [x, y] = q, col = '#' + new THREE.Color(MER.COLORS[g.p]).getHexString();
+    lctx.beginPath(); lctx.arc(x - 12, y + 10, 5, 0, Math.PI * 2); lctx.fillStyle = col; lctx.fill(); lctx.lineWidth = 1.2; lctx.strokeStyle = 'rgba(0,10,20,.85)'; lctx.stroke();
+    lctx.beginPath(); lctx.moveTo(x - 12, y + 10); lctx.lineTo(x - 4, y + 4); lctx.lineWidth = 2.5; lctx.strokeStyle = col; lctx.stroke();
+  }
+  lctx.lineWidth = 1.2; lctx.strokeStyle = 'rgba(255,170,80,.55)';
+  for (const [a, b2] of MS.shots || []) { const qa = proj(merPos[a]), qb = proj(merPos[b2]); if (!qa || !qb) continue; lctx.beginPath(); lctx.moveTo(qa[0] - 12, qa[1] + 10); lctx.lineTo(qb[0], qb[1]); lctx.stroke(); }
+  for (const m of MS.flights) {
+    const k = Math.min(1, m.t / m.leg), v = merPos[m.from].clone().lerp(merPos[m.to], k).normalize().multiplyScalar(1 + 0.12 * Math.sin(Math.PI * k));
+    const q = proj(v); if (!q) continue;
+    lctx.beginPath(); lctx.arc(q[0], q[1], 4, 0, Math.PI * 2); lctx.fillStyle = '#ffdd66'; lctx.fill(); lctx.lineWidth = 2; lctx.strokeStyle = '#' + new THREE.Color(MER.COLORS[m.p]).getHexString(); lctx.stroke();
+  }
+  for (const [c, t] of MS.blasts || []) {
+    const q = proj(merPos[c]); if (!q) continue;
+    const k = (MS.tick - t) / 25; lctx.beginPath(); lctx.arc(q[0], q[1], 8 + k * 40, 0, Math.PI * 2); lctx.lineWidth = 3; lctx.strokeStyle = `rgba(255,90,60,${(1 - k).toFixed(2)})`; lctx.stroke();
   }
   // fleets: hull shapes on the sea, a flat deck when there is a carrier
   merScrF.clear();
@@ -2853,8 +2981,9 @@ function merClick(cx, cy) {
   if (c < 0) return false;
   const u = merUnit(merSel);
   if (!u) {
-    if (MS.owner[c] === 0) { merPick = merPick === c ? -1 : c; merPaint(); merSelBox(); if (hint) hint.textContent = merPick >= 0 ? 'Area selected: new troops, aircraft and bases go here.' : 'Tap one of your squads, then tap where to send it.'; return true; }
-    if (hint) hint.textContent = 'Tap one of your squads first, then tap where to send it.'; return true;
+    merPick = merPick === c ? -1 : c; merPaint(); merSelShown = ''; merSelBox();
+    if (hint) hint.textContent = merPick < 0 ? 'Tap one of your squads, then tap where to send it.' : MS.owner[c] === 0 ? 'Area selected: new troops, guns, aircraft and bases go here.' : 'Area selected: send every idle squad, aim your guns or fire a missile here.';
+    return true;
   }
   const o = MS.owner[c];
   if (o > 0 && MS.tick < MER.TRUCE_TICKS) { if (hint) hint.textContent = 'The truce is still on: claim wild land for now.'; return true; }
@@ -2885,8 +3014,8 @@ function merHover(cx, cy) {
   const c = merCellAt(cx, cy); if (c < 0) return null;
   const cell = MC.cells[c], o = MS ? MS.owner[c] : -1;
   const who = o >= 0 ? MS.players[o].name : 'wild land', cost = MS && o !== 0 ? ` · takes ${fmtG(MER.claimNeed(MC, MS, MS.players[0], c))} to claim` : '';
-  const base = MS && MS.bases.find(b => b.cell === c);
-  return `<b>${esc(cell.co || 'Unnamed land')}</b> <span>· ${esc(who)}${base ? ' · base' : ''} · pays ${cell.val}${cell.w ? ' (wonder or landmark)' : ''}${cost}</span>`;
+  const base = MS && MS.bases.find(b => b.cell === c), gun = MS && MS.guns.find(g => g.cell === c);
+  return `<b>${esc(cell.co || 'Unnamed land')}</b> <span>· ${esc(who)}${base ? ' · base' : ''}${gun ? ` · ${gun.n} ${esc(MER.ART_NAMES[MS.players[gun.p].epoch] || 'guns')}` : ''} · pays ${cell.val}${cell.w ? ' (wonder or landmark)' : ''}${cost}</span>`;
 }
 async function merToggle() {
   if (merOn()) {
