@@ -104,6 +104,15 @@ select{flex:1;min-height:40px;font:inherit;font-size:15px;color:#ecfaff;backgrou
 #card .rm a{color:#7fd8ff;text-decoration:underline;text-underline-offset:2px}
 #card .rm a:focus-visible{outline:2px solid #7fd8ff;outline-offset:2px}
 #card .x{position:absolute;top:6px;right:6px;border:0;background:none}
+#card .ph{margin:0 0 10px}
+#card .ph a{display:block}
+#card .ph img{display:block;width:100%;height:190px;object-fit:cover;border-radius:8px;border:1px solid rgba(120,200,255,.25);background:#06121d}
+#card .ph .pbox{height:110px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border-radius:8px;border:1px dashed rgba(120,200,255,.25);color:var(--dim);font-size:13px}
+#card .ph figcaption{font-size:12px;color:var(--dim);margin-top:4px}
+.ksym{display:inline-block;width:10px;height:10px;margin-right:8px;flex:none}
+.ksym.sq{background:#39ff88;box-shadow:0 0 6px #39ff88}
+.ksym.dm{background:#ffcf4a;transform:rotate(45deg) scale(.85);box-shadow:0 0 6px #ffcf4a}
+.ksym.fr{background:none;border:2px solid currentColor;border-radius:2px;width:8px;height:8px}
 #card .pg{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--dim)}
 #card .pg:empty{display:none}
 #time{left:12px;right:12px;bottom:12px;padding:6px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -158,7 +167,7 @@ body.tmin #load.side{bottom:76px}
 #load.side{bottom:130px}
 @media(max-width:600px){#card{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:12px;width:auto;max-height:44vh}#time{gap:4px 6px}#time input[type=range]{flex:1 1 60px}#tlab{min-width:0;flex:1 1 100%;order:-1}#tlatest{padding:0 8px}#tday{flex:0 1 auto;max-width:150px}#info{bottom:calc(var(--tbh,106px) + 24px)}#rside{bottom:calc(var(--tbh,106px) + 24px);max-height:calc(100vh - var(--tbh,106px) - 46px)}#keys{width:200px}#info{display:none}#nav{gap:4px;padding:4px}#nav button{width:40px;height:40px}#top{width:calc(100vw - 24px)}}
 @media(max-width:600px){#top{padding:10px}h1{font-size:18px;margin-bottom:8px}.layers{font-size:13px;gap:0 12px}#info{font-size:13px;bottom:12px}}
-@media(max-width:600px){body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
+@media(max-width:600px){#card .ph img{height:130px}#card .ph .pbox{height:70px}body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
 </style>
 </head>
 <body>
@@ -203,6 +212,10 @@ body.tmin #load.side{bottom:76px}
       <label><input type="checkbox" id="lyCounties" checked>US counties (when zoomed in)</label>
       <label><input type="checkbox" id="lyGrid" checked>Wire mesh</label>
       <label><input type="checkbox" id="lyEq" checked>Equator</label>
+      <label><input type="checkbox" id="lyGreen" checked>Green land mesh</label>
+      <label><input type="checkbox" id="lyForest" checked>Forests (bright green mesh and names)</label>
+      <label><input type="checkbox" id="lyWonders" checked>Geological wonders (green squares)</label>
+      <label><input type="checkbox" id="lyLandmarks" checked>Landmarks (gold diamonds)</label>
       <label><input type="checkbox" id="lyLabels" checked>Place names</label>
     </div>
   </div>
@@ -212,6 +225,8 @@ body.tmin #load.side{bottom:76px}
     <p id="aboutHow">A news crawler reads several outlets' public feeds, groups stories about the same incident, sorts each into a category, finds where it happened, writes a short summary and places it on the map. Each card names the outlets it came from. The crawler runs every 8 hours, and an open page picks up each new run within about 20 minutes.</p>
     <h3>Past events</h3>
     <p>Major events from 1990 on, compiled from Wikipedia's year pages. Use the year slider at the bottom to browse them.</p>
+    <h3>Nature and landmarks</h3>
+    <p>Forest areas are the forest ecoregions of Ecoregions 2017 by RESOLVE (CC BY 4.0). They show where forest is the natural cover; some, like much of Europe's broadleaf forest region, are now largely farmland. Green squares mark geological wonders and gold diamonds mark famous landmarks. Their photos load from Wikipedia and Wikimedia Commons when you open one, each with its author and license.</p>
     <h3>Storms</h3>
     <p id="aboutStorms">Tropical storm tracks from IBTrACS, the global best-track archive kept by NOAA. Turn them on with the storm button or in Layers. Each line is colored by the storm's strength at that point, and the year slider picks the season. Latest news shows storms active in the last two days.</p>
     <h3>News by day</h3>
@@ -231,6 +246,7 @@ body.tmin #load.side{bottom:76px}
   <div id="kBody">
     <div id="newsKey"></div>
     <div id="stormKey"></div>
+    <div id="natKey"></div>
     <div id="legend" aria-live="polite"></div>
   </div>
 </section>
@@ -346,8 +362,41 @@ function hash(a, b, c, s) {
   return (h >>> 0) / 4294967296;
 }
 const noise = (x, y, z) => 0.5 + 0.25 * Math.sin(x * 9.1 + Math.sin(y * 7.3) * 2.1) + 0.25 * Math.sin(z * 11.7 + Math.cos(x * 5.2) * 2.5) * Math.cos(y * 4.3);
-function buildGrid(N, keep, rgb, lo, hi) {
-  const pos = [], col = [], J = 0.42 * 1.1 / N;
+// Each lattice edge is cut where the class under it changes (sea, land, forest), so the mesh stops at the coast.
+const _A = new THREE.Vector3(), _B = new THREE.Vector3(), _M = new THREE.Vector3();
+function clipEdge(ax, ay, az, bx, by, bz, ba, bb, cls, stepRad, out) {
+  _A.set(ax, ay, az); _B.set(bx, by, bz);
+  const n = Math.max(1, Math.ceil(_A.angleTo(_B) / stepRad));
+  const at = t => { _M.copy(_A).lerp(_B, t).normalize(); return cls(Math.atan2(-_M.z, _M.x) / D2R, Math.asin(clamp(_M.y, -1, 1)) / D2R); };
+  const emit = (t0, t1, c) => {
+    if (!c || t1 - t0 < 1e-4) return;
+    for (const t of [t0, t1]) { _M.copy(_A).lerp(_B, t).normalize(); out.pos.push(_M.x, _M.y, _M.z); out.cls.push(c); out.br.push(ba + (bb - ba) * t); }
+  };
+  let c = at(0), start = 0;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, ci = at(t);
+    if (ci === c) continue;
+    let lo = (i - 1) / n, hi = t;
+    for (let k = 0; k < 7; k++) { const m = (lo + hi) / 2; if (at(m) === c) lo = m; else hi = m; }
+    emit(start, hi, c); start = hi; c = ci;
+  }
+  emit(start, 1, c);
+}
+function meshLayer(out, pal) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(out.pos.length), 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  l.userData = { cls: Uint8Array.from(out.cls), br: Float32Array.from(out.br) };
+  recolor(l, pal); return l;
+}
+function recolor(l, pal) {
+  const { cls, br } = l.userData, a = l.geometry.attributes.color, c = a.array;
+  for (let i = 0; i < cls.length; i++) { const p = pal[cls[i]] || [0, 0, 0]; c[i * 3] = p[0] * br[i]; c[i * 3 + 1] = p[1] * br[i]; c[i * 3 + 2] = p[2] * br[i]; }
+  a.needsUpdate = true; dirty = true;
+}
+function buildGrid(N, cls, pal, lo, hi, stepDeg) {
+  const J = 0.42 * 1.1 / N, stepRad = stepDeg * D2R, out = { pos: [], cls: [], br: [] };
   const nPts = (N + 1) * (N + 2) / 2, P = new Float32Array(nPts * 3), B = new Float32Array(nPts);
   const idx = (i, j) => i * (N + 1) - i * (i - 1) / 2 + j;
   const p = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), ax = new THREE.Vector3();
@@ -363,24 +412,41 @@ function buildGrid(N, keep, rgb, lo, hi) {
       P[k * 3] = p.x; P[k * 3 + 1] = p.y; P[k * 3 + 2] = p.z;
       B[k] = lo + (hi - lo) * clamp(noise(p.x, p.y, p.z), 0, 1);
     }
+    const E = (u, w) => clipEdge(P[u * 3], P[u * 3 + 1], P[u * 3 + 2], P[w * 3], P[w * 3 + 1], P[w * 3 + 2], B[u], B[w], cls, stepRad, out);
     for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) {
       const k0 = idx(i, j), k1 = idx(i + 1, j), k2 = idx(i, j + 1);
-      const cx = P[k0 * 3] + P[k1 * 3] + P[k2 * 3], cy = P[k0 * 3 + 1] + P[k1 * 3 + 1] + P[k2 * 3 + 1], cz = P[k0 * 3 + 2] + P[k1 * 3 + 2] + P[k2 * 3 + 2];
-      const r = Math.hypot(cx, cy, cz);
-      if (!keep(Math.atan2(-cz, cx) / D2R, Math.asin(cy / r) / D2R)) continue;
-      for (const [u, w] of [[k0, k1], [k1, k2], [k2, k0]]) for (const q of [u, w]) {
-        pos.push(P[q * 3], P[q * 3 + 1], P[q * 3 + 2]);
-        col.push(rgb[0] * B[q], rgb[1] * B[q], rgb[2] * B[q]);
-      }
+      E(k0, k1); E(k0, k2); E(k1, k2);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  return meshLayer(out, pal);
 }
+
 const hex = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 
+// A finer land mask, drawn in tiles, so mesh edges stop close to the coastline.
+async function buildHiMask(fc, MW, MH) {
+  const T = 2048, bits = new Uint8Array((MW * MH) >> 3), cv = document.createElement('canvas'); cv.width = T; cv.height = T;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const path = d3.geoPath(d3.geoEquirectangular().scale(MW / (2 * Math.PI)).translate([MW / 2, MH / 2]), cx);
+  for (let ty = 0; ty < MH; ty += T) for (let tx = 0; tx < MW; tx += T) {
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#000'; cx.fillRect(0, 0, T, T);
+    cx.setTransform(1, 0, 0, 1, -tx, -ty); cx.fillStyle = '#fff'; cx.beginPath(); path(fc); cx.fill();
+    const d = cx.getImageData(0, 0, T, T).data;
+    await nextFrame();
+    for (let y = 0; y < T; y++) { const row = (ty + y) * MW + tx; for (let x = 0, q = y * T * 4; x < T; x++, q += 4) if (d[q] > 127) { const k = row + x; bits[k >> 3] |= 1 << (k & 7); } }
+  }
+  return (lon, lat) => { const x = Math.min(MW - 1, Math.max(0, Math.floor((lon + 180) / 360 * MW))), y = Math.min(MH - 1, Math.max(0, Math.floor((90 - lat) / 180 * MH))), k = y * MW + x; return (bits[k >> 3] >> (k & 7)) & 1; };
+}
+async function loadForestMask() {
+  try {
+    const img = new Image(); img.src = 'data/nature/forest-mask.png'; await img.decode();
+    const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
+    for (let i = 0; i < m.length; i++) m[i] = Math.round(d[i * 4] / 16);
+    forestAt = (lon, lat) => m[Math.min(H - 1, Math.max(0, Math.floor((90 - lat) / 180 * H))) * W + Math.min(W - 1, Math.max(0, Math.floor((lon + 180) / 360 * W)))];
+  } catch (e) { forestAt = () => 0; }
+}
 // ---------- border lines from TopoJSON meshes ----------
 const STEP = 0.6 * D2R;
 function lineLayer(mls, r, color, opacity) {
@@ -412,7 +478,7 @@ function outline(feature, r, color) { // rings of one feature, for the selection
 
 // ---------- features, names and lookup ----------
 const places = []; // {name, sub, kind, f, area, c:[lon,lat], p:Vector3, b:bounds}
-const KIND_RANK = { country: 0, state: 1, county: 2 };
+const KIND_RANK = { country: 0, wonder: 0.5, landmark: 0.5, forestBig: 0.8, state: 1, county: 2, forest: 3 };
 function largestCentroid(f) {
   const g = f.geometry; if (!g) return null;
   if (g.type === 'Polygon') return d3.geoCentroid(f);
@@ -426,7 +492,16 @@ function addPlace(f, kind, name, sub) {
   places.push(o); return o;
 }
 const inB = (b, lon, lat) => lat >= b[0][1] - 0.01 && lat <= b[1][1] + 0.01 && (b[0][0] <= b[1][0] ? lon >= b[0][0] - 0.01 && lon <= b[1][0] + 0.01 : lon >= b[0][0] || lon <= b[1][0]);
-let isLand = () => false;
+let isLand = () => false, forestAt = () => 0;
+// land class: 0 sea, 1 open land, 2 tropical forest, 3 conifer and boreal forest, 4 temperate broadleaf forest
+const FOREST_CLS = { 1: 2, 3: 2, 14: 2, 5: 3, 6: 3, 4: 4 };
+const landCls = (lo, la) => isLand(lo, la) ? (FOREST_CLS[forestAt(lo, la)] || 1) : 0;
+function landPal() {
+  const g = $('#lyGreen').checked, f = $('#lyForest').checked, base = hex(g ? 0x2fb36a : 0x3aa6ea);
+  const tf = hex(0x45ff8c).map(v => v * 1.25), cf = hex(0x2fe07a).map(v => v * 1.2), bf = hex(0x7fe06a).map(v => v * 1.05);
+  return [null, base, f ? tf : base, f ? cf : base, f ? bf : base];
+}
+function patchPal() { const l = landPal(); return [null, hex(0x1d74b0).map(v => v * 0.6), ...l.slice(1)]; }
 let countryList = [], stateList = [], countyByState = new Map(), stateName = new Map();
 const US_IDS = new Set(['840', '630', '850', '316', '016', '580']); // drawn from the more detailed US file instead
 function countyName(name, id) {
@@ -452,6 +527,105 @@ function locate(lon, lat) {
 const layers = { grid: null, land: null, coast: null, countries: null, usNation: null, states: null, counties: null, sel: null };
 // News pins live in this group (built by buildPins below)
 const pinLayer = new THREE.Group(); pinLayer.renderOrder = 5; globe.add(pinLayer);
+const natLayer = new THREE.Group(); natLayer.renderOrder = 5; globe.add(natLayer);
+let NAT = [], natItems = [], natSel = null;
+const NAT_COL = { w: 0x39ff88, l: 0xffcf4a };
+async function loadForestNames() {
+  try {
+    const d = await fetch('data/nature/forests.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
+    for (const e of d.eco || []) places.push({ name: e.n, sub: e.b, kind: 'forest', area: e.a, c: e.c, p: v3(e.c[0], e.c[1]) });
+    for (const e of d.named || []) places.push({ name: e.n, sub: e.s, kind: 'forestBig', area: 0.006, c: e.c, p: v3(e.c[0], e.c[1]) });
+    sortLabels(); dirty = true;
+  } catch (e) { }
+}
+async function loadNature() {
+  try {
+    const d = await fetch('data/nature/places.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
+    NAT = (d.items || []).map(x => ({ ...x, p: v3(x.lo, x.la, 1.0006) }));
+    for (const x of NAT) places.push({ name: x.n, sub: (x.t === 'w' ? 'Geological wonder' : 'Landmark') + ' · ' + x.co, kind: x.t === 'w' ? 'wonder' : 'landmark', area: 1e-6, c: [x.lo, x.la], p: x.p, nat: x });
+    sortLabels(); buildNature(); renderKeys();
+  } catch (e) { }
+}
+function buildNature() {
+  for (const c of [...natLayer.children]) { natLayer.remove(c); c.geometry.dispose(); }
+  natItems = NAT.filter(x => $(x.t === 'w' ? '#lyWonders' : '#lyLandmarks').checked);
+  if (!natItems.length) { dirty = true; return; }
+  const n = natItems.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), shp = new Float32Array(n), sp = [], sc = [];
+  natItems.forEach((x, i) => {
+    const c = new THREE.Color(NAT_COL[x.t]), sel = natSel === x;
+    pos.set([x.p.x, x.p.y, x.p.z], i * 3); col.set([c.r, c.g, c.b], i * 3); size[i] = sel ? 19 : 12; shp[i] = x.t === 'w' ? 0 : 1;
+    const a = v3(x.lo, x.la, 1.0002), b = v3(x.lo, x.la, sel ? 1.026 : 1.012);
+    sp.push(a.x, a.y, a.z, b.x, b.y, b.z); sc.push(c.r * .2, c.g * .2, c.b * .2, c.r * .8, c.g * .8, c.b * .8);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('pcol', new THREE.BufferAttribute(col, 3)); g.setAttribute('psize', new THREE.BufferAttribute(size, 1)); g.setAttribute('pshape', new THREE.BufferAttribute(shp, 1));
+  const pts = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec3 pcol;attribute float psize;attribute float pshape;varying vec3 vC;varying float vS;void main(){vC=pcol;vS=pshape;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=psize*${dpr.toFixed(2)};}`,
+    fragmentShader: 'varying vec3 vC;varying float vS;void main(){vec2 d=abs(gl_PointCoord-.5);float m=vS<.5?max(d.x,d.y):(d.x+d.y)*.72;if(m>.5)discard;float core=1.-smoothstep(.27,.31,m);float rim=smoothstep(.2,.26,m)*core;float glow=(1.-smoothstep(.3,.5,m))*.45;gl_FragColor=vec4(vC*(core*.75+glow)+vec3(rim*.5),1.);}'
+  }));
+  pts.renderOrder = 6;
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+  const stems = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  stems.renderOrder = 5;
+  natLayer.add(stems, pts); dirty = true;
+}
+function natAt(cx, cy) {
+  if (!natItems.length) return [];
+  const cam = camera.position, out = [];
+  for (const x of natItems) {
+    if (x.p.dot(cam) < 1.01) continue;
+    tmp.copy(x.p).project(camera);
+    const d = Math.hypot((tmp.x + 1) / 2 * innerWidth - cx, (1 - tmp.y) / 2 * innerHeight - cy);
+    if (d < 13) out.push([d, x]);
+  }
+  return out.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+const photoCache = new Map();
+const plainText = h => { const d = new DOMParser().parseFromString(String(h || ''), 'text/html'); d.querySelectorAll('script,style').forEach(n => n.remove()); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
+function loadPhoto(x) {
+  // the lead photo of the Wikipedia article, used only when it is a freely licensed file on Wikimedia Commons
+  if (!photoCache.has(x.id)) photoCache.set(x.id, (async () => {
+    const t = decodeURIComponent(x.w).replace(/_/g, ' ');
+    const r1 = await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=480&titles=' + encodeURIComponent(t)).then(r => r.json());
+    const pg = r1 && r1.query && r1.query.pages && r1.query.pages[0];
+    if (!pg || !pg.thumbnail || !pg.pageimage) return null;
+    const src = String(pg.thumbnail.source || '');
+    if (!/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[^\s"'<>]+$/.test(src)) return null;
+    const file = String(pg.pageimage);
+    const r2 = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=imageinfo&iiprop=extmetadata&titles=' + encodeURIComponent('File:' + file)).then(r => r.json());
+    const ip = r2 && r2.query && r2.query.pages && r2.query.pages[0];
+    const md = ip && !ip.missing && ip.imageinfo && ip.imageinfo[0] && ip.imageinfo[0].extmetadata;
+    if (!md) return null;
+    const artist = plainText(md.Artist && md.Artist.value).slice(0, 80) || 'author named on the file page';
+    const lic = plainText(md.LicenseShortName && md.LicenseShortName.value).slice(0, 40) || 'license on the file page';
+    return { src, artist, lic, page: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replace(/ /g, '_')) };
+  })().catch(() => null));
+  return photoCache.get(x.id);
+}
+function openNatCard(x) {
+  pinSel = null; if (stormSel) { stormSel = null; buildStorms(); } natSel = x; buildPins(); buildNature();
+  const card = $('#card'), wiki = 'https://en.wikipedia.org/wiki/' + x.w;
+  const media = 'https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=' + encodeURIComponent(x.n);
+  card.innerHTML = `<button class="ib x" aria-label="Close">&#10005;</button>
+    <h2>${esc(x.n)}</h2>
+    <div class="pl">${esc(x.co)}</div>
+    <div class="dt">${x.t === 'w' ? 'Geological wonder' : 'Landmark'}</div>
+    <figure class="ph"><div class="pbox">Loading photo…</div></figure>
+    <p>${esc(x.d)}</p>
+    <div class="meta"><span><span class="ksym ${x.t === 'w' ? 'sq' : 'dm'}"></span>${x.t === 'w' ? 'Geological wonder' : 'Landmark'}</span></div>
+    <div class="rm"><b>Learn more</b><ul><li><a href="${esc(wiki)}" target="_blank" rel="noopener">Wikipedia article</a></li><li><a href="${esc(media)}" target="_blank" rel="noopener">More photos on Wikimedia Commons</a></li></ul></div>`;
+  card.hidden = false; requestAnimationFrame(fitSide);
+  card.querySelector('.x').onclick = closeCard;
+  const fig = card.querySelector('.ph'), none = '<div class="pbox">The photo preview couldn\'t load here. The links below have photos.</div>';
+  loadPhoto(x).then(ph => {
+    if (natSel !== x || card.hidden || !fig.isConnected) return;
+    if (!ph) { fig.innerHTML = none; return; }
+    fig.innerHTML = `<a href="${esc(ph.page)}" target="_blank" rel="noopener" title="Open the photo on Wikimedia Commons"><img alt="Photo of ${esc(x.n)}"></a><figcaption>Photo: ${esc(ph.artist)} · ${esc(ph.lic)} · Wikimedia Commons</figcaption>`;
+    const img = fig.querySelector('img'); img.onerror = () => { fig.innerHTML = none; }; img.onload = () => requestAnimationFrame(fitSide); img.src = ph.src;
+  });
+}
 let worldFC = null;
 
 async function getJSON(url, what) {
@@ -485,8 +659,9 @@ async function init() {
   const md = mx.getImageData(0, 0, W, H).data;
   isLand = (lon, lat) => md[(Math.min(H - 1, Math.max(0, Math.floor((90 - lat) / 180 * H))) * W + Math.min(W - 1, Math.max(0, Math.floor((lon + 180) / 360 * W)))) * 4] > 127;
 
-  layers.grid = buildGrid(64, (lo, la) => !isLand(lo, la), hex(0x1d74b0), 0.1, 0.32);
-  layers.land = buildGrid(120, isLand, hex(0x3aa6ea), 0.2, 0.62);
+  await loadForestMask();
+  layers.grid = buildGrid(64, (lo, la) => isLand(lo, la) ? 0 : 1, [null, hex(0x1d74b0)], 0.1, 0.32, 0.25);
+  layers.land = buildGrid(120, landCls, landPal(), 0.2, 0.62, 0.15);
   globe.add(layers.grid, layers.land);
   await nextFrame();
 
@@ -499,7 +674,21 @@ async function init() {
 
   loadEl.textContent = ''; loadEl.className = 'side'; dirty = true;
   requestAnimationFrame(frame);
-  loadNews().then(() => loadArchive()); loadStatsIndex();
+  loadNews().then(() => loadArchive()); loadStatsIndex(); loadForestNames(); loadNature();
+  // after the first view is up, trace the coast more finely and redraw the meshes to stop at it
+  setTimeout(async () => {
+    try {
+      const fine = !matchMedia('(pointer: coarse)').matches;
+      isLand = await buildHiMask(countriesFC, fine ? 12288 : 8192, fine ? 6144 : 4096);
+      await nextFrame();
+      for (const k of ['grid', 'land']) { globe.remove(layers[k]); layers[k].geometry.dispose(); }
+      layers.grid = buildGrid(64, (lo, la) => isLand(lo, la) ? 0 : 1, [null, hex(0x1d74b0)], 0.1, 0.32, 0.25);
+      layers.land = buildGrid(120, landCls, landPal(), 0.2, 0.62, 0.15);
+      globe.add(layers.grid, layers.land);
+      if (patch) { globe.remove(patch); patch.geometry.dispose(); patch = null; }
+      dirty = true;
+    } catch (e) { }
+  }, 1500);
 
   const us = await getJSON('data/counties-10m.json', 'US states and counties');
   loadEl.textContent = 'Drawing US states and counties…'; await nextFrame();
@@ -528,7 +717,9 @@ let labelOrder = [];
 const LSTYLE = {
   country: { font: '600 13px "Exo 2",sans-serif', fill: '#e2f7ff', glow: 'rgba(40,170,255,.9)', k: 22 },
   state: { font: '600 12px "Exo 2",sans-serif', fill: '#9fdcff', glow: 'rgba(30,140,255,.8)', k: 15 },
-  county: { font: '400 11px "Exo 2",sans-serif', fill: '#7ec4ee', glow: 'rgba(20,120,230,.8)', k: 17 }
+  county: { font: '400 11px "Exo 2",sans-serif', fill: '#7ec4ee', glow: 'rgba(20,120,230,.8)', k: 17 },
+  forestBig: { font: 'italic 600 12px "Exo 2",sans-serif', fill: '#9dffc0', glow: 'rgba(20,200,90,.85)', k: 22 },
+  forest: { font: 'italic 400 11px "Exo 2",sans-serif', fill: '#74e39c', glow: 'rgba(20,170,80,.8)', k: 8 }
 };
 const VSTYLE = '700 12px "Exo 2",sans-serif';
 function sortLabels() { labelOrder = places.slice().sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || b.area - a.area); }
@@ -542,13 +733,13 @@ function drawLabels() {
   lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
   const W = innerWidth, H = innerHeight, cam = camera.position, alt = view.alt, boxes = [];
-  const show = { country: $('#lyCountries').checked, state: $('#lyStates').checked, county: $('#lyCounties').checked };
+  const fo = $('#lyForest').checked, show = { country: $('#lyCountries').checked, state: $('#lyStates').checked, county: $('#lyCounties').checked, forest: fo, forestBig: fo };
   let drawn = 0;
   for (const o of labelOrder) {
     const r = o.kind === ovKind ? ovVals.get(o.f.id) : null;
     if (!names && !r) continue;
     if (!show[o.kind] && !r) continue;
-    const st = LSTYLE[o.kind];
+    const st = LSTYLE[o.kind]; if (!st) continue;
     if (Math.sqrt(o.area) * st.k * (r ? 2.2 : 1) < alt) continue;
     if (o.kind === 'state' && alt > 1.7) continue;
     const facing = o.p.dot(cam);
@@ -627,24 +818,22 @@ function updatePatch() {
     const n = 44, ext = n * s, sk = Math.round(s * 1e6);
     const ax = Math.abs(c.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
     const e1 = new THREE.Vector3().crossVectors(ax, c).normalize(), e2 = new THREE.Vector3().crossVectors(c, e1);
-    const side = 2 * n + 1, pts = new Float32Array(side * side * 3), cl = new Float32Array(side * side * 3), q = new THREE.Vector3();
-    const land = hex(0x3aa6ea), sea = hex(0x1d74b0);
+    const side = 2 * n + 1, pts = new Float32Array(side * side * 3), brs = new Float32Array(side * side), q = new THREE.Vector3();
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
       const x = (i + 0.5 * (j & 1) + (hash(i, j, sk, 7) - 0.5) * 0.6) * s, y = (j * 0.866 + (hash(i, j, sk, 13) - 0.5) * 0.5) * s;
       q.copy(c).addScaledVector(e1, x).addScaledVector(e2, y).normalize();
-      const k = ((j + n) * side + (i + n)) * 3, [lo, la] = toLL(q), L = isLand(lo, la), b = (L ? 0.24 : 0.12) + (L ? 0.4 : 0.18) * clamp(noise(q.x * 40, q.y * 40, q.z * 40), 0, 1), col = L ? land : sea;
-      pts[k] = q.x; pts[k + 1] = q.y; pts[k + 2] = q.z; cl[k] = col[0] * b; cl[k + 1] = col[1] * b; cl[k + 2] = col[2] * b;
+      const k = (j + n) * side + (i + n);
+      pts[k * 3] = q.x; pts[k * 3 + 1] = q.y; pts[k * 3 + 2] = q.z; brs[k] = 0.18 + 0.38 * clamp(noise(q.x * 40, q.y * 40, q.z * 40), 0, 1);
     }
-    const pos = [], col = [], push = (a, b) => { for (const m of [a, b]) { pos.push(pts[m * 3], pts[m * 3 + 1], pts[m * 3 + 2]); col.push(cl[m * 3], cl[m * 3 + 1], cl[m * 3 + 2]); } };
-    const id = (i, j) => (j + n) * side + (i + n);
+    const out = { pos: [], cls: [], br: [] }, id = (i, j) => (j + n) * side + (i + n), stepRad = s * 0.5;
+    const pcls = (lo, la) => { const k = landCls(lo, la); return k ? k + 1 : 1; };
+    const E = (u, w) => clipEdge(pts[u * 3], pts[u * 3 + 1], pts[u * 3 + 2], pts[w * 3], pts[w * 3 + 1], pts[w * 3 + 2], brs[u], brs[w], pcls, stepRad, out);
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
-      if (i < n) push(id(i, j), id(i + 1, j));
-      if (j < n) { push(id(i, j), id(i, j + 1)); const di = (j & 1) ? i + 1 : i - 1; if (di >= -n && di <= n) push(id(i, j), id(di, j + 1)); }
+      if (i < n) E(id(i, j), id(i + 1, j));
+      if (j < n) { E(id(i, j), id(i, j + 1)); const di = (j & 1) ? i + 1 : i - 1; if (di >= -n && di <= n) E(id(i, j), id(di, j + 1)); }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    patch = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    patch.userData = { c, s, ext }; globe.add(patch);
+    patch = meshLayer(out, patchPal());
+    Object.assign(patch.userData, { c, s, ext }); globe.add(patch);
   }
   patch.visible = true; patch.material.opacity = clamp((0.3 - alt) / 0.14, 0, 1);
 }
@@ -686,7 +875,9 @@ function hover(cx, cy) {
   hoverTimer = setTimeout(() => {
     hoverTimer = 0;
     const near = pinsAt(...hoverAt);
-    canvas.style.cursor = near.length ? 'pointer' : '';
+    const nn = near.length ? [] : natAt(...hoverAt);
+    canvas.style.cursor = near.length || nn.length ? 'pointer' : '';
+    if (nn.length) { const x = nn[0]; $('#info').innerHTML = `<span class="ksym ${x.t === 'w' ? 'sq' : 'dm'}"></span><b>${esc(x.n)}</b> <span>· ${x.t === 'w' ? 'Geological wonder' : 'Landmark'} · ${esc(x.co)}</span>`; return; }
     if (near.length) { const ev = near[0]; $('#info').innerHTML = `<span class="dot" style="color:${CAT_COL[ev.c]}"></span><b>${esc(ev.t)}</b> <span>· ${esc(placeLine(ev))}</span>`; return; }
     const ll = pick(...hoverAt);
     if (!ll) { $('#info').innerHTML = selected ? infoFor(selected) : '<span>' + HINT + '</span>'; return; }
@@ -733,6 +924,8 @@ function up(e) {
       lastTap = [e.clientX, e.clientY, now];
       const near = pinsAt(e.clientX, e.clientY);
       if (near.length) { openCard(near, 0); downAt = null; return; }
+      const nn = natAt(e.clientX, e.clientY);
+      if (nn.length) { openNatCard(nn[0]); downAt = null; return; }
       const stNear = stormsAt(e.clientX, e.clientY);
       if (stNear) { openStormCard(stNear); downAt = null; return; }
       if (ll) {
@@ -774,6 +967,8 @@ $('#lyStorms').onchange = () => setStorms($('#lyStorms').checked);
 $('#storm').onclick = () => setStorms(!stormsOn());
 $('#rot').onclick = () => { autoRot = !autoRot; spinning = autoRot; $('#rot').setAttribute('aria-pressed', autoRot); dirty = true; };
 $('#home').onclick = () => { select(null); flyTo(HOME.lon, HOME.lat, homeAlt(), 1600); };
+for (const id of ['lyGreen', 'lyForest']) $('#' + id).onchange = () => { if (layers.land) recolor(layers.land, landPal()); if (patch) recolor(patch, patchPal()); dirty = true; renderKeys(); };
+for (const id of ['lyWonders', 'lyLandmarks']) $('#' + id).onchange = () => { if (natSel && !$(natSel.t === 'w' ? '#lyWonders' : '#lyLandmarks').checked) closeCard(); buildNature(); renderKeys(); };
 for (const id of ['lyCountries', 'lyStates', 'lyCounties', 'lyGrid', 'lyEq', 'lyLabels', 'lyPins']) $('#' + id).onchange = () => { pinLayer.visible = $('#lyPins').checked; if (layers.equator) layers.equator.visible = $('#lyEq').checked; dirty = true; if (typeof renderKeys === 'function') renderKeys(); };
 addEventListener('resize', resize);
 
@@ -930,7 +1125,7 @@ function readMore(e) {
   return `<div class="rm"><b>Read more</b><ul>${links.map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a></li>`).join('')}</ul></div>`;
 }
 function openCard(list, i) {
-  cardList = list; cardIdx = i; const e = list[i]; pinSel = e; buildPins(); if (stormSel) { stormSel = null; buildStorms(); }
+  cardList = list; cardIdx = i; const e = list[i]; pinSel = e; buildPins(); if (natSel) { natSel = null; buildNature(); } if (stormSel) { stormSel = null; buildStorms(); }
   const card = $('#card');
   card.innerHTML = `<button class="ib x" aria-label="Close story">&#10005;</button>
     <h2>${esc(e.t)}</h2>
@@ -944,7 +1139,7 @@ function openCard(list, i) {
   card.querySelector('.x').onclick = closeCard;
   card.querySelectorAll('.pg button').forEach(b => b.onclick = () => openCard(cardList, (cardIdx + +b.dataset.d + cardList.length) % cardList.length));
 }
-function closeCard() { $('#card').hidden = true; pinSel = null; buildPins(); if (stormSel) { stormSel = null; buildStorms(); } fitSide(); }
+function closeCard() { $('#card').hidden = true; pinSel = null; buildPins(); if (natSel) { natSel = null; buildNature(); } if (stormSel) { stormSel = null; buildStorms(); } fitSide(); }
 // keep the color key column clear of the story card on wide screens
 function fitSide() {
   const rs = $('#rside'), card = $('#card');
@@ -1088,7 +1283,7 @@ function stormTitle(st) {
   return kind + ' ' + st.n + ' (' + st.y + ')';
 }
 function openStormCard(st) {
-  pinSel = null; buildPins(); stormSel = st; buildStorms();
+  pinSel = null; buildPins(); stormSel = st; buildStorms(); if (natSel) { natSel = null; buildNature(); }
   const basin = (STORMS.basins || {})[st.b] || 'Unknown basin', kmh = Math.round(st.w * 1.852), mph = Math.round(st.w * 1.15078);
   const links = !unnamed(st) ? [['Search Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(st.n + ' ' + st.y + ' storm')], ['News archive', 'https://news.google.com/search?q=' + encodeURIComponent(st.n + ' storm ' + st.y)]]
     : [[st.y + ' season on Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(st.y + ' ' + basin + ' season')]];
@@ -1412,6 +1607,13 @@ function renderKeys() {
       sk.innerHTML = '<h3>Storm strength</h3>' + STORM_NAME.map((n, i) => `<div class="kc"><span class="dot" style="color:${STORM_COL[i]}"></span>${n}<small>${cnt[i] ? cnt[i] + ' peaked' : ''}</small></div>`).join('') + (mode.latest && !stormItems.length && !stormNow.length ? '<p class="kn">No active storms in the latest data. Pick a year to see past seasons.</p>' : '');
     }
   }
+  const zk = $('#natKey');
+  if (zk) {
+    const fo = $('#lyForest').checked, w = $('#lyWonders').checked, l = $('#lyLandmarks').checked, cw = NAT.filter(x => x.t === 'w').length, cl = NAT.length - cw;
+    const fr = (c, t) => `<div class="kc"><span class="ksym fr" style="color:${c}"></span>${t}</div>`;
+    zk.innerHTML = fo || ((w || l) && NAT.length) ? '<h3>Nature</h3>' + (fo ? fr('#45ff8c', 'Tropical forest') + fr('#2fe07a', 'Conifer and boreal forest') + fr('#7fe06a', 'Temperate broadleaf forest') : '')
+      + (w && cw ? `<div class="kc"><span class="ksym sq"></span>Geological wonders<small>${cw}</small></div>` : '') + (l && cl ? `<div class="kc"><span class="ksym dm"></span>Landmarks<small>${cl}</small></div>` : '') : '';
+  }
   const nk = $('#newsKey');
   if (!EV.length || !$('#lyPins').checked) { nk.innerHTML = ''; return; }
   const cnt = {}; for (const e of pinItems) cnt[e.c] = (cnt[e.c] || 0) + 1;
@@ -1474,6 +1676,7 @@ function go(h) {
   if (h.t === 'ov') return setOverlay(h.m.id);
   if (h.t === 'st') return goStorm(h.st);
   const o = h.o;
+  if (o.nat) { select(null); flyTo(o.c[0], o.c[1], Math.min(Math.max(view.alt, 0.5), 1.1), 1500); openNatCard(o.nat); return; }
   select(o); $('#info').innerHTML = infoFor(o);
   flyTo(o.c[0], o.c[1], fitAlt(o));
 }
