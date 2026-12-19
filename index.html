@@ -241,7 +241,7 @@ body.tmin #load.side{bottom:76px}
     <h3>Nature and landmarks</h3>
     <p>Green marks dense forest: the tropical, mangrove, conifer and boreal forest ecoregions of Ecoregions 2017 by RESOLVE (CC BY 4.0). Broadleaf woodland regions that are now mostly farmland are left out. Green squares mark geological wonders and gold diamonds mark famous landmarks. Their photos load from Wikipedia and Wikimedia Commons when you open one, each with its author and license.</p>
     <h3>Meridian</h3>
-    <p>A solo expansion game on the globe, turned on under Layers. Land is split into about 2,000 areas that follow real country borders and coastlines. Each pays gold based on its country's income per person and population density, plus forest and wonder or landmark bonuses. Every player starts with land of the same total value, so a poorer start gives a bigger area. You train infantry and armor with gold and send squads to claim land; they can only go a few areas past your own land. Infantry are cheap and claim land fast, armor costs more and takes far more damage, and every troop costs upkeep. Advancing an era makes your troops stronger, at a steep price. Real earthquakes from the past week can strike, and live storms slow expansion. The game runs the same way from the same seed and moves, ready for multiplayer later.</p>
+    <p>A solo expansion game on the globe, turned on under Layers. Land is split into about 2,000 areas that follow real country borders and coastlines. Each pays gold based on its country's income per person and population density, plus forest and wonder or landmark bonuses. Every player starts with land of the same total value, so a poorer start gives a bigger area. You train infantry and armor with gold and send squads to claim land; they can only go a few areas past your own land. Infantry are cheap and claim land fast, armor costs more and takes far more damage, and every troop costs upkeep. Bases let defenders hold harder and shoot at aircraft. From the Industrial era you can build aircraft, which hit hard but claim little land, and must fly back to a base before their fuel runs out. Advancing an era makes your troops stronger, at a steep price. Real earthquakes from the past week can strike, and live storms slow expansion. The game runs the same way from the same seed and moves, ready for multiplayer later.</p>
     <h3>Earthquakes</h3>
     <p id="aboutQuakes">Earthquakes above magnitude 3.0 from the past week, from the USGS Earthquake Hazards Program. The page checks for new ones every 10 minutes. Circle size and color follow magnitude. When you select one, an animated wave shows its reach: the outer ring is roughly how far people could feel it, and the inner ring roughly where shaking could be strong. Both are rough estimates from magnitude alone, not USGS shaking maps.</p>
     <h3>Storms</h3>
@@ -1855,6 +1855,11 @@ const MER = (() => {
     inf: { cost: 40, atk: 4, hp: 10, ctrl: 4, spd: 5, range: 2, up: 1 },
     arm: { cost: 150, atk: 4, hp: 36, ctrl: 4, spd: 4, range: 3, up: 4 }
   };
+  // aircraft fly from a base, attack hard but claim little, and must fly back to a base before their fuel runs out
+  const AIR = { cost: 300, atk: 14, hp: 20, ctrl: 1, speed: 70, fuel: 70, fuelEra: 12, up: 3, era: 5, refuel: 20 };
+  // bases: aircraft live and refuel there, defenders there hit harder, and they fire at enemy aircraft overhead
+  const BASE = { cost: 2000, max: 8, aa: 12, bonus: 175 };
+  const AIR_NAMES = ['', '', '', '', '', 'Biplanes', 'Fighters', 'Jets', 'Drones'];
   const UNIT_NAMES = {
     inf: ['Warriors', 'Spearmen', 'Legionaries', 'Men-at-arms', 'Musketeers', 'Riflemen', 'Infantry', 'Infantry', 'Exo-infantry'],
     arm: ['Raiders', 'Chariots', 'Cavalry', 'Knights', 'Dragoons', 'Tanks', 'Tanks', 'Tanks', 'Hover tanks']
@@ -1868,7 +1873,7 @@ const MER = (() => {
     // Anything that needs trigonometry (start spots, quake reach) is worked out before the game and passed in,
     // so the simulation itself only does integer steps.
     const N = C.cells.length, rnd = mulberry(opt.seed >>> 0);
-    const S = { era0: opt.era, tick: 0, seed: opt.seed >>> 0, rnd, N, owner: new Int16Array(N).fill(-1), dmg: new Uint16Array(N), slow: new Uint8Array(N), players: [], units: [], nextId: 1, queue: [], log: [], over: null, era: opt.era, level: opt.level, quakes: opt.quakes || [], qi: 0 };
+    const S = { era0: opt.era, tick: 0, seed: opt.seed >>> 0, rnd, N, xyz: opt.xyz, owner: new Int16Array(N).fill(-1), dmg: new Uint16Array(N), slow: new Uint8Array(N), players: [], units: [], bases: [], wings: [], nextId: 1, queue: [], log: [], over: null, era: opt.era, level: opt.level, quakes: opt.quakes || [], qi: 0 };
     for (const c of opt.slow || []) S.slow[c] = 1;
     const np = 1 + opt.bots, seeds = opt.seeds.slice(0, np);
     for (let i = 0; i < np; i++) S.players.push({ id: i, name: NAMES[i], color: COLORS[i], gold: START_GOLD, epoch: opt.era, era0: opt.era, alive: true, cells: 0, income: 0, upkeep: 0, troops: 0, stacks: 0, bot: i > 0, home: seeds[i], auto: i > 0 ? 2 : 1, stance: 'expand' });
@@ -1889,7 +1894,7 @@ const MER = (() => {
       }
     }
     // everyone starts with two squads of infantry at home
-    for (let i = 0; i < np; i++) addUnit(S, i, seeds[i], T.SQUAD * 2, 0, 'expand');
+    for (let i = 0; i < np; i++) { addUnit(S, i, seeds[i], T.SQUAD * 2, 0, 'expand'); S.bases.push({ id: S.nextId++, p: i, cell: seeds[i] }); }
     recount(C, S);
     return S;
   }
@@ -1898,9 +1903,11 @@ const MER = (() => {
     S.units.push(u); return u;
   }
   function recount(C, S) {
-    for (const p of S.players) { p.cells = 0; p.income = 0; p.upkeep = 0; p.troops = 0; p.stacks = 0; }
+    for (const p of S.players) { p.cells = 0; p.income = 0; p.upkeep = 0; p.troops = 0; p.stacks = 0; p.planes = 0; p.nb = 0; }
     for (let c = 0; c < S.N; c++) { const o = S.owner[c]; if (o < 0) continue; const p = S.players[o]; p.cells++; if (!S.dmg[c]) p.income += C.cells[c].val; }
     for (const u of S.units) { const p = S.players[u.p]; p.upkeep += u.inf * UNITS.inf.up + u.arm * UNITS.arm.up; p.troops += u.inf + u.arm; p.stacks++; }
+    for (const w of S.wings) { const p = S.players[w.p]; p.upkeep += w.n * AIR.up; p.planes = (p.planes || 0) + w.n; }
+    for (const b of S.bases) S.players[b.p].nb = (S.players[b.p].nb || 0) + 1;
     for (const p of S.players) { p.income = Math.floor(p.income / T.INCOME_DIV); p.upkeep = Math.floor(p.upkeep / T.UPKEEP_DIV); } // gold per tick
   }
   const epochCost = p => p.epoch < EPOCHS.length - 1 ? COST[p.epoch - p.era0] : 0;
@@ -1943,6 +1950,26 @@ const MER = (() => {
     return null;
   }
   const MODES = ['hold', 'expand', 'attack'];
+  // straight-line distance between two areas, in ten-thousandths of the Earth's radius (integers only)
+  function isqrt(n) { let x = Math.floor(Math.sqrt(n)); while (x * x > n) x--; while ((x + 1) * (x + 1) <= n) x++; return x; }
+  function gap(S, a, b) { const X = S.xyz, dx = X[a * 3] - X[b * 3], dy = X[a * 3 + 1] - X[b * 3 + 1], dz = X[a * 3 + 2] - X[b * 3 + 2]; return isqrt(dx * dx + dy * dy + dz * dz); }
+  const fuelOf = p => AIR.fuel + AIR.fuelEra * Math.max(0, p.epoch - AIR.era);
+  const legTicks = d => Math.max(1, Math.ceil(d / AIR.speed));
+  const baseAt = (S, c) => S.bases.find(b => b.cell === c);
+  function nearestBase(S, pid, c, exclude) {
+    let best = null, bd = 1e9;
+    for (const b of S.bases) if (b.p === pid && b.cell !== exclude) { const d = gap(S, c, b.cell); if (d < bd || (d === bd && b.id < best.id)) { bd = d; best = b; } }
+    return best ? [best, bd] : null;
+  }
+  // can a wing at its base reach this area and still get back?
+  function canReach(S, w, to) { return 2 * legTicks(gap(S, w.base, to)) + 4 <= w.fuel; }
+  // where a wing is now (an area), for working out the way home
+  const wingCell = w => w.state === 'over' || w.state === 'idle' || w.state === 'refuel' ? (w.state === 'over' ? w.to : w.base) : (w.t * 2 < w.leg ? w.from : w.to);
+  function goHome(S, w) {
+    const here = wingCell(w), nb = nearestBase(S, w.p, here, -1);
+    if (!nb) { w.n = 0; S.log.push([S.tick, `${S.players[w.p].name} lost aircraft with no base to land at`]); return; }
+    w.state = 'back'; w.from = here; w.to = nb[0].cell; w.t = 0; w.leg = legTicks(nb[1]);
+  }
   function command(S, cmd) { S.queue.push(cmd); }
   function apply(C, S, cmd) {
     const p = S.players[cmd.p]; if (!p || !p.alive || S.over) return;
@@ -1979,6 +2006,25 @@ const MER = (() => {
       const u = S.units.find(x => x.id === cmd.u && x.p === p.id); if (!u) return;
       if (!MODES.includes(cmd.mode)) return;
       u.mode = cmd.mode; u.path = []; u.prog = 0;
+    } else if (cmd.t === 'base') {
+      const c = cmd.cell | 0;
+      if (!(c >= 0 && c < S.N) || S.owner[c] !== p.id || baseAt(S, c) || p.gold < BASE.cost || S.bases.filter(b => b.p === p.id).length >= BASE.max) return;
+      p.gold -= BASE.cost; S.bases.push({ id: S.nextId++, p: p.id, cell: c });
+    } else if (cmd.t === 'air') {
+      const n = Math.max(1, Math.min(20, cmd.count | 0)), cost = AIR.cost * n;
+      if (p.epoch < AIR.era || p.gold < cost) return;
+      const b = S.bases.find(x => x.p === p.id && x.cell === (cmd.cell | 0)) || S.bases.find(x => x.p === p.id && x.cell === p.home) || S.bases.find(x => x.p === p.id);
+      if (!b) return;
+      p.gold -= cost;
+      const w = S.wings.find(x => x.p === p.id && x.base === b.cell && x.state === 'idle');
+      if (w) w.n += n; else S.wings.push({ id: S.nextId++, p: p.id, base: b.cell, n, wd: 0, state: 'idle', from: b.cell, to: b.cell, t: 0, leg: 0, fuel: fuelOf(p) });
+    } else if (cmd.t === 'strike') {
+      const w = S.wings.find(x => x.id === cmd.w && x.p === p.id); if (!w || w.state !== 'idle' || w.fuel < fuelOf(p)) return;
+      const to = cmd.to | 0; if (!(to >= 0 && to < S.N) || to === w.base || !canReach(S, w, to)) return;
+      w.state = 'out'; w.from = w.base; w.to = to; w.t = 0; w.leg = legTicks(gap(S, w.base, to));
+    } else if (cmd.t === 'recall') {
+      const w = S.wings.find(x => x.id === cmd.w && x.p === p.id); if (!w || (w.state !== 'out' && w.state !== 'over')) return;
+      goHome(S, w);
     } else if (cmd.t === 'auto') {
       p.auto = Math.max(0, Math.min(3, cmd.v | 0));
     } else if (cmd.t === 'stance') {
@@ -2078,6 +2124,57 @@ const MER = (() => {
         if (!u.path.length && u.mode === 'move') u.mode = 'hold';
       }
     }
+    // aircraft: fly out, attack while fuel lasts, fly home and refuel
+    const over = new Map();
+    for (const w of S.wings) {
+      if (!w.n) continue;
+      if (w.state === 'refuel') { if (++w.t >= AIR.refuel) { w.state = 'idle'; w.fuel = fuelOf(S.players[w.p]); } }
+      else if (w.state === 'out' || w.state === 'back') {
+        w.fuel--; w.t++;
+        if (w.state === 'back' && !baseAt(S, w.to)) goHome(S, w);
+        else if (w.t >= w.leg) {
+          if (w.state === 'out') { w.state = 'over'; w.t = 0; }
+          else {
+            const b = baseAt(S, w.to);
+            if (b && b.p === w.p) { w.base = w.to; w.state = 'refuel'; w.t = 0; const m = S.wings.find(x => x !== w && x.p === w.p && x.base === w.base && (x.state === 'idle' || x.state === 'refuel')); if (m) { m.n += w.n; w.n = 0; } }
+            else goHome(S, w);
+          }
+        }
+        if (w.n && w.fuel <= 0) { S.log.push([S.tick, `${S.players[w.p].name}'s aircraft ran out of fuel`]); w.n = 0; }
+      } else if (w.state === 'over') {
+        w.fuel--;
+        const nb = nearestBase(S, w.p, w.to, -1);
+        if (!nb || w.fuel <= legTicks(nb[1]) + 1) goHome(S, w);
+      }
+      if (!w.n) continue;
+      const c = w.state === 'over' ? w.to : w.state === 'idle' || w.state === 'refuel' ? w.base : -1;
+      if (c >= 0) { if (!over.has(c)) over.set(c, []); over.get(c).push(w); }
+    }
+    // air attacks, dogfights, and fire from bases and squads below
+    if (war) {
+      const wHit = new Map(), uHit = new Map();
+      const addHit = (m, k, d) => m.set(k, (m.get(k) || 0) + d);
+      const roll = d1000 => Math.floor(d1000 / 1000) + ((S.rnd() % 1000) < d1000 % 1000 ? 1 : 0);
+      for (const [c, ws] of over) {
+        for (const w of ws) {
+          if (w.state !== 'over') continue;
+          const pw = POW[S.players[w.p].epoch], d = roll(w.n * AIR.atk * pw);
+          const foeW = ws.filter(x => x.p !== w.p), foeU = (at.get(c) || []).filter(u => u.p !== w.p && size(u) > 0);
+          if (foeW.length) { const e = Math.floor(d / foeW.length); foeW.forEach(x => addHit(wHit, x, e)); }
+          else if (foeU.length) { const e = Math.floor(d / foeU.length); foeU.forEach(u => addHit(uHit, u, e)); }
+          // ground fire: a tenth of the squads' strength, plus the base's guns
+          for (const u of foeU) addHit(wHit, w, roll(Math.floor((u.inf * UNITS.inf.atk + u.arm * UNITS.arm.atk) * POW[S.players[u.p].epoch] / 10)));
+          const b = baseAt(S, c); if (b && b.p !== w.p) addHit(wHit, w, roll(BASE.aa * POW[S.players[b.p].epoch]));
+        }
+        // aircraft waiting at a base fight enemy aircraft overhead
+        for (const w of ws) if (w.state !== 'over' && ws.some(x => x.p !== w.p && x.state === 'over')) {
+          const foe = ws.filter(x => x.p !== w.p && x.state === 'over'), d = roll(w.n * AIR.atk * POW[S.players[w.p].epoch]), e = Math.floor(d / foe.length);
+          foe.forEach(x => addHit(wHit, x, e));
+        }
+      }
+      for (const [w, d] of wHit) { w.wd += d; const k = Math.min(w.n, Math.floor(w.wd / AIR.hp)); w.n -= k; w.wd -= k * AIR.hp; if (!w.n) w.wd = 0; }
+      S.airHits = uHit;
+    } else S.airHits = null;
     // battles: squads of different players in the same area fight; defenders on their own land hit harder
     if (war) {
       const hits = new Map();
@@ -2087,12 +2184,13 @@ const MER = (() => {
         for (const v of live) {
           const foes = live.filter(w => w.p !== v.p);
           let d1000 = (v.inf * UNITS.inf.atk + v.arm * UNITS.arm.atk) * POW[S.players[v.p].epoch];
-          if (S.owner[c] === v.p) d1000 = Math.floor(d1000 * T.HOME_BONUS / 100);
+          if (S.owner[c] === v.p) { const b = baseAt(S, c); d1000 = Math.floor(d1000 * (b && b.p === v.p ? BASE.bonus : T.HOME_BONUS) / 100); }
           const d = Math.floor(d1000 / 1000) + ((S.rnd() % 1000) < d1000 % 1000 ? 1 : 0);
           const each = Math.floor(d / foes.length), rest = d - each * foes.length;
           foes.forEach((w, i) => hits.set(w, (hits.get(w) || 0) + each + (i < rest ? 1 : 0)));
         }
       }
+      if (S.airHits) for (const [u, d] of S.airHits) hits.set(u, (hits.get(u) || 0) + d);
       for (const [w, d] of hits) {
         const hi = w.inf * UNITS.inf.hp, ha = w.arm * UNITS.arm.hp, tot = hi + ha; if (!tot) continue;
         const di = Math.floor(d * hi / tot), da = d - di;
@@ -2107,9 +2205,15 @@ const MER = (() => {
     for (const u of S.units) {
       if (!size(u) || S.owner[u.cell] === u.p || enemyAt(u.cell, u.p)) continue;
       if (S.owner[u.cell] >= 0 && !war) continue;
-      u.cap += Math.floor((u.inf * UNITS.inf.ctrl + u.arm * UNITS.arm.ctrl) * POW[S.players[u.p].epoch] / 100);
+      let ctl = u.inf * UNITS.inf.ctrl + u.arm * UNITS.arm.ctrl;
+      for (const w of over.get(u.cell) || []) if (w.p === u.p && w.state === 'over') ctl += w.n * AIR.ctrl;
+      u.cap += Math.floor(ctl * POW[S.players[u.p].epoch] / 100);
       if (u.cap >= claimNeed(C, S, S.players[u.p], u.cell)) { S.owner[u.cell] = u.p; u.cap = 0; }
     }
+    // a base falls with its area
+    S.bases = S.bases.filter(b => { if (S.owner[b.cell] === b.p) return true; S.log.push([S.tick, `${S.players[b.p].name} lost a base`]); return false; });
+    for (const w of S.wings) if (w.n && (w.state === 'idle' || w.state === 'refuel') && !S.bases.some(b => b.cell === w.base && b.p === w.p)) { w.fuel = Math.max(w.fuel, 12); w.state = 'over'; w.to = w.base; goHome(S, w); }
+    S.wings = S.wings.filter(w => w.n > 0);
     // tidy up: drop empty squads and merge squads that hold the same area
     S.units = S.units.filter(u => size(u) > 0);
     const keep = new Map();
@@ -2129,7 +2233,7 @@ const MER = (() => {
     }
     recount(C, S);
     for (const p of S.players) if (p.alive && !p.cells) { p.alive = false; S.log.push([S.tick, `${p.name} was eliminated`]); }
-    S.units = S.units.filter(u => S.players[u.p].alive);
+    S.units = S.units.filter(u => S.players[u.p].alive); S.wings = S.wings.filter(w => S.players[w.p].alive); S.bases = S.bases.filter(b => S.players[b.p].alive);
     const land = S.N, alive = S.players.filter(p => p.alive);
     const top = alive.slice().sort((a, b) => b.cells - a.cells || a.id - b.id)[0];
     if (!S.players[0].alive) S.over = { win: false, who: top ? top.id : -1 };
@@ -2143,7 +2247,25 @@ const MER = (() => {
       if (!p.bot || !p.alive || (S.tick + p.id * 3) % every) continue;
       const r = S.rnd() % 100, k = epochCost(p);
       if (k && p.gold >= k * (lv === 2 ? 11 : 13) / 10 && r < 45) { command(S, { p: p.id, n: 0, t: 'epoch' }); continue; }
+      // bases near the front, and aircraft once they can be built
+      const myBases = S.bases.filter(b => b.p === p.id);
+      if (r < 12 && p.gold > BASE.cost * 2 && myBases.length < 2 + lv) {
+        let bc = -1, bv = -1;
+        for (let c = 0; c < S.N; c++) {
+          if (S.owner[c] !== p.id || baseAt(S, c)) continue;
+          let edge = 0; for (const n of C.cells[c].n) if (S.owner[n] !== p.id) edge++;
+          const v = edge * 10 + C.cells[c].val; if (edge && v > bv) { bv = v; bc = c; }
+        }
+        if (bc >= 0) { command(S, { p: p.id, n: 1, t: 'base', cell: bc }); continue; }
+      }
+      if (p.epoch >= AIR.era && myBases.length && p.gold > 1500 + Math.floor(k / 3) && r < 40) command(S, { p: p.id, n: 2, t: 'air', count: 2, cell: myBases[S.tick % myBases.length].cell });
       if (S.tick < TRUCE_TICKS) continue;
+      for (const w of S.wings) {
+        if (w.p !== p.id || w.state !== 'idle' || w.n < 2 || w.fuel < fuelOf(p)) continue;
+        let tc = -1, ts = 0;
+        for (const u of S.units) if (u.p !== p.id && size(u) > ts && canReach(S, w, u.cell)) { ts = size(u); tc = u.cell; }
+        if (tc >= 0) command(S, { p: p.id, n: 3, t: 'strike', w: w.id, to: tc });
+      }
       if (p.stance !== 'attack') command(S, { p: p.id, n: 0, t: 'stance', v: 'attack' });
       // idle squads go on the attack, keeping a share at home to defend
       const keepHome = [3, 2, 1][lv];
@@ -2171,10 +2293,12 @@ const MER = (() => {
     const mix = x => { h ^= x & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 8) & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 16) & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 24) & 0xff; h = Math.imul(h, 0x01000193); };
     mix(S.tick); for (let c = 0; c < S.N; c++) mix(S.owner[c] + 1 + (S.dmg[c] << 8));
     for (const p of S.players) { mix(p.gold); mix(p.epoch); mix(p.alive ? 1 : 0); mix(p.auto); }
+    for (const b of S.bases) { mix(b.id); mix(b.p); mix(b.cell); }
+    for (const w of S.wings) { mix(w.id); mix(w.n); mix(w.wd); mix(w.base); mix(w.to); mix(w.t); mix(w.fuel); mix(w.state.length); }
     for (const u of S.units) { mix(u.id); mix(u.p); mix(u.cell); mix(u.inf); mix(u.arm); mix(u.wi); mix(u.wa); mix(u.prog); mix(u.cap); for (const c of u.path) mix(c); }
     return (h >>> 0).toString(16).padStart(8, '0');
   }
-  return { stepTicks, T, MODES, UNITS, UNIT_NAMES, TICK_MS, TRUCE_TICKS, EPOCHS, POW, COST, COLORS, NAMES, START_VALUE, newGame, step, bots, command, cellCost, claimNeed, epochCost, stateHash, rangeOf, distFromLand };
+  return { AIR, BASE, AIR_NAMES, fuelOf, canReach, gap, legTicks, stepTicks, T, MODES, UNITS, UNIT_NAMES, TICK_MS, TRUCE_TICKS, EPOCHS, POW, COST, COLORS, NAMES, START_VALUE, newGame, step, bots, command, cellCost, claimNeed, epochCost, stateHash, rangeOf, distFromLand };
 })();
 
 // ---------- Meridian: board, panel and input ----------
@@ -2291,6 +2415,7 @@ function merPanel() {
     <div class="gstats"><span><b id="gGold"></b> gold</span><span><b id="gInc"></b>/s</span><span><b id="gTroops"></b> troops</span><span><b id="gCells"></b> areas</span><span>rank <b id="gRank"></b></span></div>
     <div class="grow"><span id="gEpoch"></span><button class="tb" id="gAdv"></button></div>
     <div class="grow"><button class="tb" id="gInf" title="Infantry claim land fast and hit hard">+${sq} ${esc(nI)} · ${U.inf.cost * sq}</button><button class="tb" id="gArm" title="Armor hits as hard, costs more and takes far more damage">+2 ${esc(nA)} · ${U.arm.cost * 2}</button></div>
+    <div class="grow"><button class="tb" id="gAir" title="${e >= MER.AIR.era ? 'Aircraft hit hard and claim little, and must fly back to a base to refuel' : 'Aircraft arrive in the Industrial era'}">${e >= MER.AIR.era ? `+2 ${esc(MER.AIR_NAMES[e])} · ${MER.AIR.cost * 2}` : 'Aircraft: Industrial era'}</button><button class="tb" id="gBase" title="Build a base on the area you selected">Base · ${MER.BASE.cost}</button></div>
     <div class="grow gopt"><label for="gAuto">Auto-train</label><select id="gAuto"><option value="0">Off</option><option value="1">Infantry</option><option value="2">Mixed</option><option value="3">Mostly armor</option></select>
       <label for="gStance">New troops</label><select id="gStance"><option value="expand">Claim wild land</option><option value="attack">Attack rivals too</option><option value="hold">Hold</option></select></div>
     <div id="gSel"></div>
@@ -2304,6 +2429,13 @@ function merPanel() {
   $('#gInf').onclick = () => MER.command(MS, { p: 0, n: merSeq++, t: 'build', type: 'inf', count: sq, cell: merBuildAt() });
   $('#gArm').onclick = () => MER.command(MS, { p: 0, n: merSeq++, t: 'build', type: 'arm', count: 2, cell: merBuildAt() });
   $('#gAdv').onclick = () => { MER.command(MS, { p: 0, n: merSeq++, t: 'epoch' }); };
+  $('#gAir').onclick = () => MER.command(MS, { p: 0, n: merSeq++, t: 'air', count: 2, cell: merAirAt() });
+  $('#gBase').onclick = () => {
+    const c = merBuildAt(), hint = $('#gHint');
+    if (MS.bases.some(b => b.cell === c)) { if (hint) hint.textContent = 'There is a base there already. Tap another area of yours first.'; return; }
+    MER.command(MS, { p: 0, n: merSeq++, t: 'base', cell: c });
+    if (hint) hint.textContent = `Building a base in ${MC.cells[c].co || 'that area'}.`;
+  };
   $('#gPause').onclick = () => { merPaused = !merPaused; merPanel(); };
   $('#gNew').onclick = () => { merStop(); MS = null; merPick = -1; merSel = 0; merPaint(); merPanel(); };
   $('#gClose').onclick = () => { $('#lyGame').checked = false; merToggle(); };
@@ -2317,7 +2449,21 @@ function merBoard() {
 }
 const merUnit = id => MS && MS.units.find(u => u.id === id);
 // new troops appear where the selected squad stands, if that land is yours, otherwise at home
-function merBuildAt() { const u = merUnit(merSel); return u && MS.owner[u.cell] === 0 ? u.cell : MS.players[0].home; }
+function merBuildAt() {
+  if (merPick >= 0 && MS.owner[merPick] === 0) return merPick;
+  const u = merUnit(merSel); return u && MS.owner[u.cell] === 0 ? u.cell : MS.players[0].home;
+}
+// aircraft are built at the selected base, or at the nearest of your bases
+function merAirAt() {
+  const c = merBuildAt(), mine = MS.bases.filter(b => b.p === 0);
+  if (!mine.length) return c;
+  let best = mine[0], bd = 9; for (const b of mine) { const d = merPos[b.cell].distanceTo(merPos[c]); if (d < bd) { bd = d; best = b; } }
+  return best.cell;
+}
+let merSelW = 0;
+const merWing = id => MS && MS.wings.find(w => w.id === id);
+const WING_TEXT = { idle: 'ready at base', refuel: 'refuelling', out: 'flying out', over: 'attacking', back: 'flying home' };
+const reachKm = w => Math.round(Math.max(0, (w.fuel - 4) / 2) * MER.AIR.speed / 10000 * 6371 / 50) * 50;
 const MODE_TEXT = { hold: 'holding', expand: 'claiming wild land', attack: 'attacking', move: 'on the move' };
 function merSquadText(u) {
   const e = MS.players[u.p].epoch, parts = [];
@@ -2327,6 +2473,23 @@ function merSquadText(u) {
 }
 function merSelBox() {
   const box = $('#gSel'); if (!box) return;
+  const w = merWing(merSelW);
+  if (merSelW && !w) merSelW = 0;
+  if (w) {
+    const key = `w${w.id}|${w.n}|${w.state}|${Math.floor(w.fuel / 5)}`;
+    if (key === merSelShown) return; merSelShown = key;
+    box.innerHTML = `<div class="gsel"><b>${w.n} ${esc(MER.AIR_NAMES[MS.players[0].epoch] || 'aircraft')}</b><span class="kn">${esc(WING_TEXT[w.state] || '')} · fuel ${w.fuel} · reach about ${reachKm(w).toLocaleString()} km from base</span>
+      <div class="grow"><button class="tb" id="gRecall"${w.state === 'out' || w.state === 'over' ? '' : ' disabled'}>Fly home</button><button class="ib mini" id="gDesel" aria-label="Deselect aircraft" title="Deselect">&#10005;</button></div></div>`;
+    $('#gRecall').onclick = () => MER.command(MS, { p: 0, n: merSeq++, t: 'recall', w: w.id });
+    $('#gDesel').onclick = () => { merSelW = 0; merSelBox(); dirty = true; };
+    return;
+  }
+  if (!merSel && merPick >= 0 && MS.owner[merPick] === 0) {
+    const has = MS.bases.some(b => b.cell === merPick), key = `a${merPick}|${has}`;
+    if (key === merSelShown) return; merSelShown = key;
+    box.innerHTML = `<div class="gsel"><b>${esc(MC.cells[merPick].co || 'Your area')}</b><span class="kn">pays ${MC.cells[merPick].val}${has ? ' · base' : ''} · new troops and bases go here</span></div>`;
+    return;
+  }
   const u = merUnit(merSel);
   if (!u) { if (merSelShown !== 'none') { box.innerHTML = ''; merSelShown = 'none'; } merSel = 0; return; }
   const key = `${u.id}|${u.inf}|${u.arm}|${u.mode}|${u.path.length ? 1 : 0}`;
@@ -2347,6 +2510,7 @@ function merStats() {
   $('#gRank').textContent = `${1 + MS.players.filter(p => p.cells > me.cells).length} of ${MS.players.length}`;
   const adv = $('#gAdv'); adv.textContent = k ? `Advance: ${fmtG(k)}` : 'Final era'; adv.disabled = !k || me.gold < k || !!MS.over || !me.alive;
   $('#gInf').disabled = me.gold < U.inf.cost * MER.T.SQUAD || !!MS.over; $('#gArm').disabled = me.gold < U.arm.cost * 2 || !!MS.over;
+  $('#gAir').disabled = me.epoch < MER.AIR.era || me.gold < MER.AIR.cost * 2 || !!MS.over; $('#gBase').disabled = me.gold < MER.BASE.cost || !!MS.over || MS.bases.filter(b => b.p === 0).length >= MER.BASE.max;
   const s = Math.floor(MS.tick / 5); $('#gClock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   if (MS.log.length !== merLogShown) { merLogShown = MS.log.length; $('#gLog').innerHTML = MS.log.slice(-3).reverse().map(x => `<li>${esc(x[1])}</li>`).join(''); }
   merSelBox();
@@ -2385,6 +2549,43 @@ function merDrawUnits() {
     lctx.font = '600 10px system-ui,sans-serif'; lctx.fillStyle = '#001018'; lctx.fillText(tot > 999 ? Math.round(tot / 100) / 10 + 'k' : String(tot), x, y + 0.5);
     merScr.set(u.id, [x, y, r]);
   }
+  const proj = v => { if (v.dot(cam) < 1.01) return null; tmp.copy(v).project(camera); const x = (tmp.x + 1) / 2 * W, y = (1 - tmp.y) / 2 * H; return x < -20 || x > W + 20 || y < -20 || y > H + 20 ? null : [x, y]; };
+  // bases: a small fort shape under the squads
+  lctx.globalCompositeOperation = 'destination-over';
+  for (const b of MS.bases) {
+    const q = proj(merPos[b.cell]); if (!q) continue;
+    const [x, y] = q, col = '#' + new THREE.Color(MER.COLORS[b.p]).getHexString();
+    lctx.beginPath(); lctx.moveTo(x - 9, y + 7); lctx.lineTo(x - 9, y - 3); lctx.lineTo(x, y - 10); lctx.lineTo(x + 9, y - 3); lctx.lineTo(x + 9, y + 7); lctx.closePath();
+    lctx.fillStyle = 'rgba(0,10,20,.75)'; lctx.fill(); lctx.lineWidth = 2; lctx.strokeStyle = col; lctx.stroke();
+  }
+  lctx.globalCompositeOperation = 'source-over';
+  // aircraft: triangles, along their flight
+  merScrW.clear();
+  const sw = merWing(merSelW);
+  for (const w of MS.wings) {
+    let v;
+    if (w.state === 'out' || w.state === 'back') v = merPos[w.from].clone().lerp(merPos[w.to], Math.min(1, w.t / w.leg)).normalize();
+    else v = merPos[w.state === 'over' ? w.to : w.base];
+    const q = proj(v); if (!q) continue;
+    let [x, y] = q; if (w.state === 'idle' || w.state === 'refuel') { x += 12; y -= 12; }
+    if (w.state === 'over') { const a = performance.now() / 400 + w.id; x += Math.cos(a) * 8; y += Math.sin(a) * 8; }
+    const col = '#' + new THREE.Color(MER.COLORS[w.p]).getHexString();
+    lctx.beginPath(); lctx.moveTo(x, y - 9); lctx.lineTo(x + 8, y + 7); lctx.lineTo(x, y + 3); lctx.lineTo(x - 8, y + 7); lctx.closePath();
+    lctx.fillStyle = col; lctx.globalAlpha = w.state === 'refuel' ? .5 : .95; lctx.fill(); lctx.globalAlpha = 1;
+    lctx.lineWidth = w === sw ? 3 : 1.2; lctx.strokeStyle = w === sw ? '#fff' : 'rgba(0,10,20,.85)'; lctx.stroke();
+    lctx.font = '600 10px system-ui,sans-serif'; lctx.fillStyle = '#fff'; lctx.lineWidth = 3; lctx.strokeStyle = 'rgba(0,10,20,.9)'; lctx.strokeText(String(w.n), x + 11, y + 9); lctx.fillText(String(w.n), x + 11, y + 9);
+    merScrW.set(w.id, [x, y]);
+  }
+  if (MS.wings.some(w => w.state === 'over')) dirty = true;
+}
+const merScrW = new Map();
+function merWingAt(cx, cy, mine) {
+  let best = null, bd = 1e9;
+  for (const [id, [x, y]] of merScrW) {
+    const w = merWing(id); if (!w || (mine && w.p !== 0)) continue;
+    const d = Math.hypot(x - cx, y - cy); if (d < 14 && d < bd) { bd = d; best = w; }
+  }
+  return best;
 }
 function merUnitAt(cx, cy, mine) {
   let best = null, bd = 1e9;
@@ -2414,11 +2615,13 @@ function merSetup() {
   }
   const slow = [];
   for (const st of stormNow) { const p = v3(st.lo, st.la); for (let i = 0; i < MC.cells.length; i++) if (merPos[i].angleTo(p) < 0.1) slow.push(i); }
-  return { seed, bots, era, level, seeds, quakes, slow };
+  const xyz = new Int32Array(MC.cells.length * 3);
+  merPos.forEach((v, i) => { xyz[i * 3] = Math.round(v.x * 10000); xyz[i * 3 + 1] = Math.round(v.y * 10000); xyz[i * 3 + 2] = Math.round(v.z * 10000); });
+  return { seed, bots, era, level, seeds, quakes, slow, xyz };
 }
 function merStart() {
   if (!MC) return;
-  merStop(); MS = MER.newGame(MC, merSetup()); merPick = -1; merPaused = false; merSeq = 0; merSel = 0;
+  merStop(); MS = MER.newGame(MC, merSetup()); merPick = -1; merPaused = false; merSeq = 0; merSel = 0; merSelW = 0;
   merPaint(); merPanel();
   const s0 = MC.cells[MS.owner.indexOf(0)];
   if (s0) flyTo(s0.lo, s0.la, 1.4, 1400);
@@ -2436,13 +2639,30 @@ function merClick(cx, cy) {
   if (!merOn() || !MC) return false;
   if (!MS) { const c = merCellAt(cx, cy); if (c < 0) return false; merPick = c; merPaint(); merPanel(); return true; }
   if (MS.over || !MS.players[0].alive) return !!merUnitAt(cx, cy, false) || merCellAt(cx, cy) >= 0;
-  const mine = merUnitAt(cx, cy, true), hint = $('#gHint');
-  if (mine && mine.id !== merSel) { merSel = mine.id; merSelBox(); if (hint) hint.textContent = 'Tap land to send this squad there. Tap it again to deselect.'; dirty = true; return true; }
+  const hint = $('#gHint');
+  const wing = merWingAt(cx, cy, true);
+  if (wing) { merSelW = merSelW === wing.id ? 0 : wing.id; merSel = 0; merSelBox(); if (hint && merSelW) hint.textContent = 'Tap where the aircraft should strike. They come back to refuel on their own.'; dirty = true; return true; }
+  const sw = merWing(merSelW), mineFirst = merUnitAt(cx, cy, true);
+  if (sw && mineFirst) merSelW = 0;
+  else if (sw) {
+    const foe = merUnitAt(cx, cy, false), c = foe ? foe.cell : merCellAt(cx, cy);
+    if (c < 0) return false;
+    if (MS.tick < MER.TRUCE_TICKS) { if (hint) hint.textContent = 'The truce is still on: aircraft can strike after it ends.'; return true; }
+    if (sw.state !== 'idle' || sw.fuel < MER.fuelOf(MS.players[0])) { if (hint) hint.textContent = 'These aircraft need to be back at base and refuelled first.'; return true; }
+    if (!MER.canReach(MS, sw, c)) { if (hint) hint.textContent = `Too far: these aircraft reach about ${reachKm(sw).toLocaleString()} km from their base and back.`; return true; }
+    MER.command(MS, { p: 0, n: merSeq++, t: 'strike', w: sw.id, to: c }); if (hint) hint.textContent = 'Aircraft on the way.';
+    return true;
+  }
+  const mine = merUnitAt(cx, cy, true);
+  if (mine && mine.id !== merSel) { merSel = mine.id; merPick = -1; merPaint(); merSelBox(); if (hint) hint.textContent = 'Tap land to send this squad there. Tap it again to deselect.'; dirty = true; return true; }
   if (mine && mine.id === merSel) { merSel = 0; merSelBox(); dirty = true; return true; }
   const foe = merUnitAt(cx, cy, false), c = foe ? foe.cell : merCellAt(cx, cy);
   if (c < 0) return false;
   const u = merUnit(merSel);
-  if (!u) { if (hint) hint.textContent = 'Tap one of your squads first, then tap where to send it.'; return true; }
+  if (!u) {
+    if (MS.owner[c] === 0) { merPick = merPick === c ? -1 : c; merPaint(); merSelBox(); if (hint) hint.textContent = merPick >= 0 ? 'Area selected: new troops, aircraft and bases go here.' : 'Tap one of your squads, then tap where to send it.'; return true; }
+    if (hint) hint.textContent = 'Tap one of your squads first, then tap where to send it.'; return true;
+  }
   const o = MS.owner[c];
   if (o > 0 && MS.tick < MER.TRUCE_TICKS) { if (hint) hint.textContent = 'The truce is still on: claim wild land for now.'; return true; }
   MER.command(MS, { p: 0, n: merSeq++, t: 'move', u: u.id, to: c, pct: merPct });
@@ -2451,12 +2671,15 @@ function merClick(cx, cy) {
 }
 function merHover(cx, cy) {
   if (!merOn() || !MC) return null;
+  const w = MS && merWingAt(cx, cy, false);
+  if (w) return `<b>${esc(MS.players[w.p].name)}</b> <span>· ${w.n} ${esc(MER.AIR_NAMES[MS.players[w.p].epoch] || 'aircraft')} · ${esc(WING_TEXT[w.state] || '')}</span>`;
   const u = MS && merUnitAt(cx, cy, false);
   if (u) return `<b>${esc(MS.players[u.p].name)}</b> <span>· ${esc(merSquadText(u))} · ${esc(MODE_TEXT[u.mode] || '')}</span>`;
   const c = merCellAt(cx, cy); if (c < 0) return null;
   const cell = MC.cells[c], o = MS ? MS.owner[c] : -1;
   const who = o >= 0 ? MS.players[o].name : 'wild land', cost = MS && o !== 0 ? ` · takes ${fmtG(MER.claimNeed(MC, MS, MS.players[0], c))} to claim` : '';
-  return `<b>${esc(cell.co || 'Unnamed land')}</b> <span>· ${esc(who)} · pays ${cell.val}${cell.w ? ' (wonder or landmark)' : ''}${cost}</span>`;
+  const base = MS && MS.bases.find(b => b.cell === c);
+  return `<b>${esc(cell.co || 'Unnamed land')}</b> <span>· ${esc(who)}${base ? ' · base' : ''} · pays ${cell.val}${cell.w ? ' (wonder or landmark)' : ''}${cost}</span>`;
 }
 async function merToggle() {
   if (merOn()) {
