@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://upload.wikimedia.org; connect-src 'self' https://en.wikipedia.org https://commons.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://upload.wikimedia.org; connect-src 'self' https://en.wikipedia.org https://commons.wikimedia.org https://earthquake.usgs.gov; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>World news globe</title>
@@ -217,6 +217,7 @@ body.tmin #load.side{bottom:76px}
       <label><input type="checkbox" id="lyForest" checked>Dense forests (green mesh and names)</label>
       <label><input type="checkbox" id="lyWonders" checked>Geological wonders (green squares)</label>
       <label><input type="checkbox" id="lyLandmarks" checked>Landmarks (gold diamonds)</label>
+      <label><input type="checkbox" id="lyQuakes" checked>Earthquakes above M3.0, past week</label>
       <label><input type="checkbox" id="lyLabels" checked>Place names</label>
     </div>
   </div>
@@ -228,6 +229,8 @@ body.tmin #load.side{bottom:76px}
     <p>Major events from 1990 on, compiled from Wikipedia's year pages. Use the year slider at the bottom to browse them.</p>
     <h3>Nature and landmarks</h3>
     <p>Green marks dense forest: the tropical, mangrove, conifer and boreal forest ecoregions of Ecoregions 2017 by RESOLVE (CC BY 4.0). Broadleaf woodland regions that are now mostly farmland are left out. Green squares mark geological wonders and gold diamonds mark famous landmarks. Their photos load from Wikipedia and Wikimedia Commons when you open one, each with its author and license.</p>
+    <h3>Earthquakes</h3>
+    <p id="aboutQuakes">Earthquakes above magnitude 3.0 from the past week, from the USGS Earthquake Hazards Program. The page checks for new ones every 10 minutes. Circle size and color follow magnitude. When you select one, an animated wave shows its reach: the outer ring is roughly how far people could feel it, and the inner ring roughly where shaking could be strong. Both are rough estimates from magnitude alone, not USGS shaking maps.</p>
     <h3>Storms</h3>
     <p id="aboutStorms">Tropical storm tracks from IBTrACS, the global best-track archive kept by NOAA. Turn them on with the storm button or in Layers. Each line is colored by the storm's strength at that point, and the year slider picks the season. Latest news shows storms active in the last two days.</p>
     <h3>News by day</h3>
@@ -248,6 +251,7 @@ body.tmin #load.side{bottom:76px}
     <div id="newsKey"></div>
     <div id="stormKey"></div>
     <div id="natKey"></div>
+    <div id="quakeKey"></div>
     <div id="legend" aria-live="polite"></div>
   </div>
 </section>
@@ -572,6 +576,112 @@ function buildNature() {
   stems.renderOrder = 5;
   natLayer.add(stems, pts); dirty = true;
 }
+// ---------- earthquakes (USGS, past week, above M3.0) ----------
+const quakeLayer = new THREE.Group(); quakeLayer.renderOrder = 5; globe.add(quakeLayer);
+let QUAKES = [], quakeItems = [], quakeSel = null, quakeFrom = '', quakeWave = null;
+const QUAKE_COL = m => m >= 7 ? 0xff2d7a : m >= 6 ? 0xff3b3b : m >= 5 ? 0xff7a2e : m >= 4 ? 0xffb03b : 0xffe14d;
+const QUAKE_BANDS = [[3, 'M3 to 4', 0xffe14d], [4, 'M4 to 5', 0xffb03b], [5, 'M5 to 6', 0xff7a2e], [6, 'M6 to 7', 0xff3b3b], [7, 'M7 and up', 0xff2d7a]];
+const feltKm = m => Math.pow(10, 0.23 + 0.39 * m), strongKm = m => Math.pow(10, 0.5 * m - 1.5);
+function cleanQuakes(list) {
+  const out = [];
+  for (const q of Array.isArray(list) ? list : []) {
+    const m = +q.m, lo = +q.lo, la = +q.la, t = +q.t;
+    if (!(m > 3) || !isFinite(lo) || !isFinite(la) || !isFinite(t) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
+    const u = typeof q.u === 'string' && /^https:\/\/earthquake\.usgs\.gov\/earthquakes\/eventpage\/[A-Za-z0-9_-]{2,40}$/.test(q.u) ? q.u : '';
+    out.push({ id: String(q.id || '').slice(0, 40), m: Math.round(m * 10) / 10, lo, la, d: isFinite(+q.d) && q.d !== null ? +q.d : null, t, p: String(q.p || '').slice(0, 120), ts: q.ts ? 1 : 0, fe: Math.max(0, +q.fe || 0), al: ['green', 'yellow', 'orange', 'red'].includes(q.al) ? q.al : '', u, pos: v3(lo, la, 1.0007) });
+  }
+  return out.sort((a, b) => a.m - b.m);
+}
+async function loadQuakes() {
+  let list = null, from = '';
+  try {
+    const d = await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson', { cache: 'no-store' }).then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
+    list = (d.features || []).filter(f => f && f.properties && f.properties.type !== 'quarry blast' && f.geometry && Array.isArray(f.geometry.coordinates)).map(f => {
+      const p = f.properties, g = f.geometry.coordinates;
+      return { id: f.id, m: p.mag, lo: g[0], la: g[1], d: g[2], t: p.time, p: p.place, ts: p.tsunami === 1, fe: p.felt, al: p.alert, u: p.url };
+    });
+    from = 'live';
+  } catch (e) {
+    try { const d = await fetch('data/quakes.json', { cache: 'no-store' }).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }); list = d.q; from = d.updated || 'saved'; } catch (e2) { list = null; }
+  }
+  if (!list) { quakeFrom = 'none'; renderKeys(); return; }
+  const wk = Date.now() - 7 * 864e5;
+  QUAKES = cleanQuakes(list).filter(q => q.t >= wk); quakeFrom = from;
+  if (quakeSel) quakeSel = QUAKES.find(q => q.id === quakeSel.id) || null;
+  buildQuakes(); renderKeys();
+}
+setInterval(() => { if (!document.hidden) loadQuakes(); }, 10 * 60 * 1000);
+function buildQuakes() {
+  for (const c of [...quakeLayer.children]) { quakeLayer.remove(c); c.geometry.dispose(); }
+  quakeItems = $('#lyQuakes').checked && mode.latest ? QUAKES : [];
+  if (quakeSel && !quakeItems.includes(quakeSel)) { quakeSel = null; quakeWave = null; if (!$('#card').hidden && $('#card').dataset.k === 'quake') closeCard(); }
+  if (!quakeItems.length) { dirty = true; return; }
+  const n = quakeItems.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
+  quakeItems.forEach((q, i) => { const c = new THREE.Color(QUAKE_COL(q.m)); pos.set([q.pos.x, q.pos.y, q.pos.z], i * 3); col.set([c.r, c.g, c.b], i * 3); size[i] = (quakeSel === q ? 6 : 0) + 7 + (q.m - 3) * 4.5; });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('pcol', new THREE.BufferAttribute(col, 3)); g.setAttribute('psize', new THREE.BufferAttribute(size, 1));
+  const pts = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.NormalBlending,
+    vertexShader: `attribute vec3 pcol;attribute float psize;varying vec3 vC;void main(){vC=pcol;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=psize*${dpr.toFixed(2)};}`,
+    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;vec3 c=r<.32?vC:(r<.4?vec3(1.):vec3(0.,.04,.08));gl_FragColor=vec4(c,r<.4?.92:.7);}'
+  }));
+  pts.renderOrder = 6; quakeLayer.add(pts);
+  if (quakeSel) {
+    const q = quakeSel, km2deg = 1 / 111.195;
+    for (const [km, color, op] of [[feltKm(q.m), 0xff9b3d, 0.85], [strongKm(q.m), 0xff4d5e, 1]]) {
+      const ring = d3.geoCircle().center([q.lo, q.la]).radius(Math.min(km * km2deg, 60)).precision(1)();
+      const l = lineLayer({ coordinates: ring.coordinates }, 1.0008, color, op); l.renderOrder = 6; quakeLayer.add(l);
+    }
+  }
+  dirty = true;
+}
+// an expanding ring that runs out from the epicentre to the felt distance and starts again
+function quakeWaveStep(now) {
+  if (!quakeSel || !quakeItems.includes(quakeSel)) { if (quakeWave) { quakeLayer.remove(quakeWave.l); quakeWave.l.geometry.dispose(); quakeWave = null; } return; }
+  const q = quakeSel, N = 128;
+  if (!quakeWave || quakeWave.q !== q || !quakeWave.l.parent) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
+    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending }));
+    l.renderOrder = 7; l.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v3(q.lo, q.la)); quakeLayer.add(l);
+    quakeWave = { q, l, t0: now };
+  }
+  const maxA = Math.min(feltKm(q.m) / 6371, 1.0), k = ((now - quakeWave.t0) / 2600) % 1, a = Math.max(0.002, maxA * k), r = 1.0009;
+  const P = quakeWave.l.geometry.attributes.position.array;
+  for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) {
+    const ph = (i + j) / N * Math.PI * 2, o = (i * 2 + j) * 3;
+    P[o] = Math.sin(a) * Math.cos(ph) * r; P[o + 1] = Math.cos(a) * r; P[o + 2] = Math.sin(a) * Math.sin(ph) * r;
+  }
+  quakeWave.l.geometry.attributes.position.needsUpdate = true; quakeWave.l.material.opacity = 1 - k * 0.85; dirty = true;
+}
+function quakesAt(cx, cy) {
+  if (!quakeItems.length) return [];
+  const cam = camera.position, out = [];
+  for (const q of quakeItems) {
+    if (q.pos.dot(cam) < 1.01) continue;
+    tmp.copy(q.pos).project(camera);
+    const d = Math.hypot((tmp.x + 1) / 2 * innerWidth - cx, (1 - tmp.y) / 2 * innerHeight - cy);
+    if (d < Math.max(10, 4 + (q.m - 3) * 2.5)) out.push([d - q.m, q]);
+  }
+  return out.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+function quakeTitle(q) { return `M${q.m.toFixed(1)} earthquake`; }
+function openQuakeCard(q) {
+  pinSel = null; buildPins(); if (stormSel) { stormSel = null; buildStorms(); } if (natSel) { natSel = null; buildNature(); }
+  quakeSel = q; buildQuakes();
+  const when = new Date(q.t), local = when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }), utc = when.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  const felt = Math.round(feltKm(q.m)), strong = Math.max(1, Math.round(strongKm(q.m)));
+  const card = $('#card'); card.dataset.k = 'quake';
+  card.innerHTML = `<button class="ib x" aria-label="Close earthquake">&#10005;</button>
+    <h2>${esc(quakeTitle(q))}</h2>
+    <div class="pl">${esc(q.p || 'Location not named')}</div>
+    <div class="dt">${esc(local)} · ${esc(utc)}</div>
+    <p>Depth ${q.d === null ? 'unknown' : esc(String(Math.round(q.d))) + ' km'}.${q.fe ? ' ' + esc(String(q.fe)) + ' people reported feeling it to USGS.' : ''}${q.ts ? ' USGS flagged it for a possible tsunami; check official warnings.' : ''}${q.al ? ' USGS impact alert level: ' + esc(q.al) + '.' : ''}</p>
+    <p class="kn">Rings: could be felt out to about ${felt.toLocaleString()} km (outer), strong shaking possible within about ${strong.toLocaleString()} km (inner). Rough estimates from magnitude only.</p>
+    <div class="meta"><span><span class="dot" style="color:#${new THREE.Color(QUAKE_COL(q.m)).getHexString()}"></span>Earthquake</span><span>Source: USGS</span></div>
+    ${q.u ? `<div class="rm"><b>Learn more</b><ul><li><a href="${esc(q.u)}" target="_blank" rel="noopener noreferrer">USGS event page, with shaking maps where available</a></li></ul></div>` : ''}`;
+  card.hidden = false; requestAnimationFrame(fitSide);
+  card.querySelector('.x').onclick = closeCard;
+}
 function natAt(cx, cy) {
   if (!natItems.length) return [];
   const cam = camera.position, out = [];
@@ -606,7 +716,7 @@ function loadPhoto(x) {
   return photoCache.get(x.id);
 }
 function openNatCard(x) {
-  pinSel = null; if (stormSel) { stormSel = null; buildStorms(); } natSel = x; buildPins(); buildNature();
+  pinSel = null; if (stormSel) { stormSel = null; buildStorms(); } if (quakeSel) { quakeSel = null; buildQuakes(); } natSel = x; buildPins(); buildNature(); $('#card').dataset.k = 'nature';
   const card = $('#card'), wiki = 'https://en.wikipedia.org/wiki/' + x.w;
   const media = 'https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=' + encodeURIComponent(x.n);
   card.innerHTML = `<button class="ib x" aria-label="Close">&#10005;</button>
@@ -675,7 +785,7 @@ async function init() {
 
   loadEl.textContent = ''; loadEl.className = 'side'; dirty = true;
   requestAnimationFrame(frame);
-  loadNews().then(() => loadArchive()); loadStatsIndex(); loadForestNames(); loadNature();
+  loadNews().then(() => loadArchive()); loadStatsIndex(); loadForestNames(); loadNature(); loadQuakes();
   // after the first view is up, trace the coast more finely and redraw the meshes to stop at it
   setTimeout(async () => {
     try {
@@ -786,6 +896,7 @@ function frame(now) {
   } else if ((spinning || (autoRot && now - idleAt > 2500 && cardClosed())) && !dragging) {
     view.lon -= 4 * dt; dirty = true;
   }
+  quakeWaveStep(now);
   if (dirty) {
     placeCamera();
     const alt = view.alt;
@@ -876,8 +987,9 @@ function hover(cx, cy) {
   hoverTimer = setTimeout(() => {
     hoverTimer = 0;
     const near = pinsAt(...hoverAt);
-    const nn = near.length ? [] : natAt(...hoverAt);
-    canvas.style.cursor = near.length || nn.length ? 'pointer' : '';
+    const nn = near.length ? [] : natAt(...hoverAt), qn = near.length || nn.length ? [] : quakesAt(...hoverAt);
+    canvas.style.cursor = near.length || nn.length || qn.length ? 'pointer' : '';
+    if (qn.length) { const q = qn[0]; $('#info').innerHTML = `<span class="dot" style="color:#${new THREE.Color(QUAKE_COL(q.m)).getHexString()}"></span><b>${esc(quakeTitle(q))}</b> <span>· ${esc(q.p)}</span>`; return; }
     if (nn.length) { const x = nn[0]; $('#info').innerHTML = `<span class="ksym ${x.t === 'w' ? 'sq' : 'dm'}"></span><b>${esc(x.n)}</b> <span>· ${x.t === 'w' ? 'Geological wonder' : 'Landmark'} · ${esc(x.co)}</span>`; return; }
     if (near.length) { const ev = near[0]; $('#info').innerHTML = `<span class="dot" style="color:${CAT_COL[ev.c]}"></span><b>${esc(ev.t)}</b> <span>· ${esc(placeLine(ev))}</span>`; return; }
     const ll = pick(...hoverAt);
@@ -927,6 +1039,8 @@ function up(e) {
       if (near.length) { openCard(near, 0); downAt = null; return; }
       const nn = natAt(e.clientX, e.clientY);
       if (nn.length) { openNatCard(nn[0]); downAt = null; return; }
+      const qn = quakesAt(e.clientX, e.clientY);
+      if (qn.length) { openQuakeCard(qn[0]); downAt = null; return; }
       const stNear = stormsAt(e.clientX, e.clientY);
       if (stNear) { openStormCard(stNear); downAt = null; return; }
       if (ll) {
@@ -969,6 +1083,7 @@ $('#storm').onclick = () => setStorms(!stormsOn());
 $('#rot').onclick = () => { autoRot = !autoRot; spinning = autoRot; $('#rot').setAttribute('aria-pressed', autoRot); dirty = true; };
 $('#home').onclick = () => { select(null); flyTo(HOME.lon, HOME.lat, homeAlt(), 1600); };
 for (const id of ['lyForest']) $('#' + id).onchange = () => { if (layers.land) recolor(layers.land, landPal()); if (patch) recolor(patch, patchPal()); dirty = true; renderKeys(); };
+$('#lyQuakes').onchange = () => { buildQuakes(); renderKeys(); };
 for (const id of ['lyWonders', 'lyLandmarks']) $('#' + id).onchange = () => { if (natSel && !$(natSel.t === 'w' ? '#lyWonders' : '#lyLandmarks').checked) closeCard(); buildNature(); renderKeys(); };
 for (const id of ['lyCountries', 'lyStates', 'lyCounties', 'lyGrid', 'lyEq', 'lyLabels', 'lyPins']) $('#' + id).onchange = () => { pinLayer.visible = $('#lyPins').checked; if (layers.equator) layers.equator.visible = $('#lyEq').checked; dirty = true; if (typeof renderKeys === 'function') renderKeys(); };
 addEventListener('resize', resize);
@@ -1126,7 +1241,7 @@ function readMore(e) {
   return `<div class="rm"><b>Read more</b><ul>${links.map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a></li>`).join('')}</ul></div>`;
 }
 function openCard(list, i) {
-  cardList = list; cardIdx = i; const e = list[i]; pinSel = e; buildPins(); if (natSel) { natSel = null; buildNature(); } if (stormSel) { stormSel = null; buildStorms(); }
+  cardList = list; cardIdx = i; const e = list[i]; pinSel = e; buildPins(); if (natSel) { natSel = null; buildNature(); } if (quakeSel) { quakeSel = null; buildQuakes(); } $('#card').dataset.k = 'news'; if (stormSel) { stormSel = null; buildStorms(); }
   const card = $('#card');
   card.innerHTML = `<button class="ib x" aria-label="Close story">&#10005;</button>
     <h2>${esc(e.t)}</h2>
@@ -1140,7 +1255,7 @@ function openCard(list, i) {
   card.querySelector('.x').onclick = closeCard;
   card.querySelectorAll('.pg button').forEach(b => b.onclick = () => openCard(cardList, (cardIdx + +b.dataset.d + cardList.length) % cardList.length));
 }
-function closeCard() { $('#card').hidden = true; pinSel = null; buildPins(); if (natSel) { natSel = null; buildNature(); } if (stormSel) { stormSel = null; buildStorms(); } fitSide(); }
+function closeCard() { $('#card').hidden = true; $('#card').dataset.k = ''; pinSel = null; buildPins(); if (natSel) { natSel = null; buildNature(); } if (quakeSel) { quakeSel = null; buildQuakes(); } if (stormSel) { stormSel = null; buildStorms(); } fitSide(); }
 // keep the color key column clear of the story card on wide screens
 function fitSide() {
   const rs = $('#rside'), card = $('#card');
@@ -1172,12 +1287,12 @@ function buildCats() {
 function refreshPins() {
   if (pinSel && !visibleEvents().includes(pinSel)) { pinSel = null; $('#card').hidden = true; fitSide(); }
   if (stormSel && !visibleStorms().includes(stormSel)) { stormSel = null; $('#card').hidden = true; fitSide(); }
-  buildPins(); buildStorms(); renderFeed(); updateTimeLabel(); updateFilt(); renderKeys();
+  buildPins(); buildStorms(); buildQuakes(); renderFeed(); updateTimeLabel(); updateFilt(); renderKeys();
 }
 function renderFeed() {
   const fq = words($('#feedQ').value);
   const list = pinItems.filter(e => !fq.length || matches(e.hay, fq)).slice().sort((a, b) => b.d.localeCompare(a.d));
-  $('#feed').innerHTML = list.length ? list.map(e => `<li><button class="nm" data-id="${e.id}"><span class="dot" style="color:${CAT_COL[e.c]}"></span><span>${esc(e.t)}<small>${esc(placeLine(e))} · ${esc(fmtDate(e.d))}</small></span></button></li>`).join('') : '<li><p>No incidents match. Try another year or turn on more categories.</p></li>';
+  $('#feed').innerHTML = list.length ? list.map(e => `<li><button class="nm" data-id="${esc(e.id)}"><span class="dot" style="color:${CAT_COL[e.c]}"></span><span>${esc(e.t)}<small>${esc(placeLine(e))} · ${esc(fmtDate(e.d))}</small></span></button></li>`).join('') : '<li><p>No incidents match. Try another year or turn on more categories.</p></li>';
 }
 $('#feed').addEventListener('click', ev => { const b = ev.target.closest('button[data-id]'); if (b) { const e = EV.find(x => x.id === b.dataset.id); if (e) { if (innerWidth < 700) toggleMenu(false); goEvent(e); } } });
 $('#feedQ').addEventListener('input', renderFeed);
@@ -1286,7 +1401,7 @@ function stormTitle(st) {
   return kind + ' ' + st.n + ' (' + st.y + ')';
 }
 function openStormCard(st) {
-  pinSel = null; buildPins(); stormSel = st; buildStorms(); if (natSel) { natSel = null; buildNature(); }
+  pinSel = null; buildPins(); stormSel = st; buildStorms(); if (natSel) { natSel = null; buildNature(); } if (quakeSel) { quakeSel = null; buildQuakes(); } $('#card').dataset.k = 'storm';
   const basin = (STORMS.basins || {})[st.b] || 'Unknown basin', kmh = Math.round(st.w * 1.852), mph = Math.round(st.w * 1.15078);
   const links = !unnamed(st) ? [['Search Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(st.n + ' ' + st.y + ' storm')], ['News archive', 'https://news.google.com/search?q=' + encodeURIComponent(st.n + ' storm ' + st.y)]]
     : [[st.y + ' season on Wikipedia', 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(st.y + ' ' + basin + ' season')]];
@@ -1608,6 +1723,15 @@ function renderKeys() {
     else {
       const cnt = Array(7).fill(0); for (const st of stormItems) cnt[st.c + 1]++;
       sk.innerHTML = '<h3>Storm strength</h3>' + STORM_NAME.map((n, i) => `<div class="kc"><span class="dot" style="color:${STORM_COL[i]}"></span>${n}<small>${cnt[i] ? cnt[i] + ' peaked' : ''}</small></div>`).join('') + (mode.latest && !stormItems.length && !stormNow.length ? '<p class="kn">No active storms in the latest data. Pick a year to see past seasons.</p>' : '');
+    }
+  }
+  const qk = $('#quakeKey');
+  if (qk) {
+    if (!$('#lyQuakes').checked) qk.innerHTML = '';
+    else {
+      const cnt = QUAKE_BANDS.map(([m0], i) => quakeItems.filter(q => q.m >= m0 && (i === QUAKE_BANDS.length - 1 || q.m < QUAKE_BANDS[i + 1][0])).length);
+      qk.innerHTML = '<h3>Earthquakes, past week</h3>' + (!mode.latest ? '<p class="kn">Shown with Latest news only.</p>' : quakeFrom === 'none' ? '<p class="kn">Earthquake data couldn\'t load here.</p>' : !QUAKES.length ? '<p class="kn">Loading earthquakes…</p>'
+        : QUAKE_BANDS.map(([m0, n, c], i) => `<div class="kc"><span class="dot" style="color:#${new THREE.Color(c).getHexString()}"></span>${n}<small>${cnt[i]}</small></div>`).join(''));
     }
   }
   const zk = $('#natKey');
