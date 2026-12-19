@@ -43,6 +43,7 @@ summary{margin-top:8px;font-size:14px;color:var(--dim);cursor:pointer;min-height
 #game input[type=range]{flex:1;accent-color:var(--acc)}
 #game .gstats{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-top:6px}#game .gstats b{color:#fff;font-size:16px}
 #game .glb{list-style:none;margin:6px 0;padding:0;font-size:13px}#game .glb li{display:flex;align-items:center;gap:6px;padding:2px 0}#game .glb li small{margin-left:auto;color:var(--dim)}#game .glb li.out{opacity:.45;text-decoration:line-through}
+#game .gsel{border:1px solid var(--line,rgba(120,200,255,.25));border-radius:8px;padding:6px 8px;margin:6px 0}#game .gsel>b{display:block;color:#fff}#game .gsel .kn{font-size:12px}#game .tb.on{background:var(--acc);color:#001018}
 #game .glog{list-style:none;margin:4px 0;padding:0;font-size:12px;color:var(--dim)}#game .gover{margin:6px 0;color:#ffd23f;font-weight:600}
 #info b{color:#ecfaff;font-weight:600}
 #info span{color:var(--dim)}
@@ -178,7 +179,7 @@ body.tmin #load.side{bottom:76px}
 #load.side{bottom:130px}
 @media(max-width:600px){#card{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:12px;width:auto;max-height:44vh}#time{gap:4px 6px}#time input[type=range]{flex:1 1 60px}#tlab{min-width:0;flex:1 1 100%;order:-1}#tlatest{padding:0 8px}#tday{flex:0 1 auto;max-width:150px}#info{bottom:calc(var(--tbh,106px) + 24px)}#rside{bottom:calc(var(--tbh,106px) + 24px);max-height:calc(100vh - var(--tbh,106px) - 46px)}#keys{width:200px}#info{display:none}#nav{gap:4px;padding:4px}#nav button{width:40px;height:40px}#top{width:calc(100vw - 24px)}}
 @media(max-width:600px){#top{padding:10px}h1{font-size:18px;margin-bottom:8px}.layers{font-size:13px;gap:0 12px}#info{font-size:13px;bottom:12px}}
-@media(max-width:600px){#game{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:66px;width:auto;max-height:34vh;padding:8px 10px}#game .glb,#game .glog,#game .gintro{display:none}#game .grow{margin:4px 0}#card .ph img{height:130px}#card .ph .pbox{height:70px}body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
+@media(max-width:600px){#game{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:66px;width:auto;max-height:34vh;padding:8px 10px}#game .glb,#game .glog,#game .gintro,#game .gopt{display:none}#game .grow{margin:4px 0}#card .ph img{height:130px}#card .ph .pbox{height:70px}body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
 </style>
 </head>
 <body>
@@ -240,7 +241,7 @@ body.tmin #load.side{bottom:76px}
     <h3>Nature and landmarks</h3>
     <p>Green marks dense forest: the tropical, mangrove, conifer and boreal forest ecoregions of Ecoregions 2017 by RESOLVE (CC BY 4.0). Broadleaf woodland regions that are now mostly farmland are left out. Green squares mark geological wonders and gold diamonds mark famous landmarks. Their photos load from Wikipedia and Wikimedia Commons when you open one, each with its author and license.</p>
     <h3>Meridian</h3>
-    <p>A solo expansion game on the globe, turned on under Layers. Land is split into about 2,000 areas that follow real country borders and coastlines. Each pays gold based on its country's income per person and population density, plus forest and wonder or landmark bonuses. Every player starts with land of the same total value, so a poorer start gives a bigger area. Advancing an era makes your attacks and defense stronger, at a steep price. Real earthquakes from the past week can strike, and live storms slow expansion. The game runs the same way from the same seed and moves, ready for multiplayer later.</p>
+    <p>A solo expansion game on the globe, turned on under Layers. Land is split into about 2,000 areas that follow real country borders and coastlines. Each pays gold based on its country's income per person and population density, plus forest and wonder or landmark bonuses. Every player starts with land of the same total value, so a poorer start gives a bigger area. You train infantry and armor with gold and send squads to claim land; they can only go a few areas past your own land. Infantry are cheap and claim land fast, armor costs more and takes far more damage, and every troop costs upkeep. Advancing an era makes your troops stronger, at a steep price. Real earthquakes from the past week can strike, and live storms slow expansion. The game runs the same way from the same seed and moves, ready for multiplayer later.</p>
     <h3>Earthquakes</h3>
     <p id="aboutQuakes">Earthquakes above magnitude 3.0 from the past week, from the USGS Earthquake Hazards Program. The page checks for new ones every 10 minutes. Circle size and color follow magnitude. When you select one, an animated wave shows its reach: the outer ring is roughly how far people could feel it, and the inner ring roughly where shaking could be strong. Both are rough estimates from magnitude alone, not USGS shaking maps.</p>
     <h3>Storms</h3>
@@ -848,7 +849,8 @@ const LSTYLE = {
 const VSTYLE = '700 12px "Exo 2",sans-serif';
 function sortLabels() { labelOrder = places.slice().sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || b.area - a.area); }
 const tmp = new THREE.Vector3();
-function drawLabels() {
+function drawLabels() { drawLabels0(); if (typeof merDrawUnits === 'function') merDrawUnits(); }
+function drawLabels0() {
   lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lab.width, lab.height);
   const ovVals = curOv && curOv.vals && curOv.vals.size && (curOv.meta.us ? usOvOn() : ovMesh.visible) ? curOv.vals : null;
   const ovKind = ovVals ? (curOv.meta.us ? (curOv.level === 'c' ? 'county' : 'state') : 'country') : '';
@@ -1838,26 +1840,38 @@ sug.addEventListener('click', e => { const b = e.target.closest('button'); if (b
 // ---------- Meridian: a solo expansion game on the globe ----------
 // The simulation uses integers, a seeded random generator and a fixed order inside each tick, so
 // every copy given the same commands stays identical (stateHash shows it). Players see everything.
+// Land is taken by troops: you train infantry and armor with gold, and they claim the areas they stand on.
 const MER = (() => {
   const TICK_MS = 200;
   const EPOCHS = ['Stone Age', 'Bronze Age', 'Iron Age', 'Medieval', 'Gunpowder', 'Industrial', 'Modern', 'Information', 'Future'];
   const POW = [100, 135, 180, 240, 320, 430, 580, 780, 1050];
-  const COST = [6000, 15000, 36000, 85000, 200000, 470000, 1100000, 2600000];
+  // cost of each era step, counted from the starting era
+  const COST = [8000, 20000, 45000, 100000, 220000, 480000, 1000000, 2100000];
   const COLORS = [0x3dd5ff, 0xff5a5f, 0xffc93c, 0xb56cff, 0x5dff9a, 0xff8f3d, 0xff5ec8, 0xe8f0ff];
   const NAMES = ['You', 'Aster', 'Borea', 'Cinder', 'Dunmar', 'Esker', 'Fennic', 'Galen'];
-  const START_VALUE = 60, START_GOLD = 1500, INTEREST_BP = 3, WIN_PCT = 60, QUAKE_EVERY = 250, DAMAGE_TICKS = 150, TRUCE_TICKS = 300, INCOME_DIV = 5;
+  // unit types: gold to train, damage per unit, hit points, how fast it claims land, ticks per step,
+  // how many steps past your own land it can go, and upkeep
+  const UNITS = {
+    inf: { cost: 40, atk: 4, hp: 10, ctrl: 4, spd: 5, range: 2, up: 1 },
+    arm: { cost: 150, atk: 4, hp: 36, ctrl: 4, spd: 4, range: 3, up: 4 }
+  };
+  const UNIT_NAMES = {
+    inf: ['Warriors', 'Spearmen', 'Legionaries', 'Men-at-arms', 'Musketeers', 'Riflemen', 'Infantry', 'Infantry', 'Exo-infantry'],
+    arm: ['Raiders', 'Chariots', 'Cavalry', 'Knights', 'Dragoons', 'Tanks', 'Tanks', 'Tanks', 'Hover tanks']
+  };
+  const START_VALUE = 60, START_GOLD = 1500, WIN_PCT = 60, QUAKE_EVERY = 250, DAMAGE_TICKS = 150, TRUCE_TICKS = 300;
+  // tuning knobs
+  const T = { INCOME_DIV: 5, INTEREST_BP: 3, CAPV: 30, GARRISON: 200, UPKEEP_DIV: 8, SQUAD: 8, MAX_STACKS: 40, SEA_STEP: 3, HOME_BONUS: 125, SEARCH: 14 };
   const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0); };
   function newGame(C, opt) {
     // C: cells data; opt: { seed, bots, era, level, seeds: [start cell per player], quakes: [[label, [cells]]], slow: [cells] }
     // Anything that needs trigonometry (start spots, quake reach) is worked out before the game and passed in,
     // so the simulation itself only does integer steps.
     const N = C.cells.length, rnd = mulberry(opt.seed >>> 0);
-    const S = { tick: 0, seed: opt.seed >>> 0, rnd, N, owner: new Int16Array(N).fill(-1), dmg: new Uint16Array(N), slow: new Uint8Array(N), players: [], attacks: [], queue: [], log: [], over: null, era: opt.era, level: opt.level, quakes: opt.quakes || [], qi: 0 };
+    const S = { era0: opt.era, tick: 0, seed: opt.seed >>> 0, rnd, N, owner: new Int16Array(N).fill(-1), dmg: new Uint16Array(N), slow: new Uint8Array(N), players: [], units: [], nextId: 1, queue: [], log: [], over: null, era: opt.era, level: opt.level, quakes: opt.quakes || [], qi: 0 };
     for (const c of opt.slow || []) S.slow[c] = 1;
-    const np = 1 + opt.bots;
-    for (let i = 0; i < np; i++) S.players.push({ id: i, name: NAMES[i], color: COLORS[i], gold: START_GOLD, epoch: opt.era, alive: true, cells: 0, income: 0, bot: i > 0 });
-    // starting seeds: the human's pick, then bots spread far apart
-    const seeds = opt.seeds.slice(0, np);
+    const np = 1 + opt.bots, seeds = opt.seeds.slice(0, np);
+    for (let i = 0; i < np; i++) S.players.push({ id: i, name: NAMES[i], color: COLORS[i], gold: START_GOLD, epoch: opt.era, era0: opt.era, alive: true, cells: 0, income: 0, upkeep: 0, troops: 0, stacks: 0, bot: i > 0, home: seeds[i], auto: i > 0 ? 2 : 1, stance: 'expand' });
     // grow each start area to the same total value, round robin, so poor land gives a bigger area
     const frontier = seeds.map(s => [s]), sum = seeds.map(() => 0), seen = new Uint8Array(N);
     let growing = true;
@@ -1874,34 +1888,122 @@ const MER = (() => {
         }
       }
     }
+    // everyone starts with two squads of infantry at home
+    for (let i = 0; i < np; i++) addUnit(S, i, seeds[i], T.SQUAD * 2, 0, 'expand');
     recount(C, S);
     return S;
   }
+  function addUnit(S, p, cell, inf, arm, mode) {
+    const u = { id: S.nextId++, p, cell, inf, arm, wi: 0, wa: 0, path: [], prog: 0, cap: 0, mode: mode || 'expand' };
+    S.units.push(u); return u;
+  }
   function recount(C, S) {
-    for (const p of S.players) { p.cells = 0; p.income = 0; }
+    for (const p of S.players) { p.cells = 0; p.income = 0; p.upkeep = 0; p.troops = 0; p.stacks = 0; }
     for (let c = 0; c < S.N; c++) { const o = S.owner[c]; if (o < 0) continue; const p = S.players[o]; p.cells++; if (!S.dmg[c]) p.income += C.cells[c].val; }
-    for (const p of S.players) p.income = Math.floor(p.income / INCOME_DIV); // gold per tick
+    for (const u of S.units) { const p = S.players[u.p]; p.upkeep += u.inf * UNITS.inf.up + u.arm * UNITS.arm.up; p.troops += u.inf + u.arm; p.stacks++; }
+    for (const p of S.players) { p.income = Math.floor(p.income / T.INCOME_DIV); p.upkeep = Math.floor(p.upkeep / T.UPKEEP_DIV); } // gold per tick
   }
-  const epochCost = p => p.epoch < COST.length ? COST[p.epoch] : 0;
-  function cellCost(C, S, p, c, sea) {
-    const base = C.cells[c].val * 25 * (sea ? 3 : 1) * (S.slow[c] ? 2 : 1), o = S.owner[c];
-    if (o < 0) return Math.max(10, Math.floor(base * 100 / POW[p.epoch]));
-    const q = S.players[o], guard = Math.floor(q.gold / Math.max(1, q.cells) / 4);
-    return Math.max(10, Math.floor((base * 2 + guard) * POW[q.epoch] / POW[p.epoch]));
+  const epochCost = p => p.epoch < EPOCHS.length - 1 ? COST[p.epoch - p.era0] : 0;
+  const size = u => u.inf + u.arm;
+  const isSea = (C, a, b) => !C.cells[a].n.includes(b);
+  const rangeOf = u => u.inf ? UNITS.inf.range : UNITS.arm.range;
+  function stepTicks(C, S, u, to) {
+    const base = u.inf ? UNITS.inf.spd : UNITS.arm.spd;
+    return base * (isSea(C, u.cell, to) ? T.SEA_STEP : 1) * (S.slow[to] ? 2 : 1);
   }
+  // how much claiming an area takes: wild land by its value; a rival's land also needs its garrison beaten
+  function claimNeed(C, S, p, c) {
+    const v = C.cells[c].val * T.CAPV, o = S.owner[c];
+    if (o < 0 || o === p.id) return v;
+    return Math.floor((v + T.GARRISON) * POW[S.players[o].epoch] / POW[p.epoch]);
+  }
+  const cellCost = claimNeed;
+  // distance in steps from each area to the nearest area a player holds (up to 4)
+  function distFromLand(C, S, pid) {
+    const d = new Int16Array(S.N).fill(99), q = [];
+    for (let c = 0; c < S.N; c++) if (S.owner[c] === pid) { d[c] = 0; q.push(c); }
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i]; if (d[c] >= 4) continue;
+      for (const list of [C.cells[c].n, C.cells[c].s]) for (const n of list) if (d[n] > d[c] + 1) { d[n] = d[c] + 1; q.push(n); }
+    }
+    return d;
+  }
+  // shortest route over land and short sea crossings
+  function route(C, S, from, to, maxLen) {
+    if (from === to) return [];
+    const prev = new Int16Array(S.N).fill(-2); prev[from] = -1; const q = [from];
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i];
+      for (const list of [C.cells[c].n, C.cells[c].s]) for (const n of list) {
+        if (prev[n] !== -2) continue; prev[n] = c;
+        if (n === to) { const path = []; for (let x = to; x !== from; x = prev[x]) path.push(x); path.reverse(); return path.length <= maxLen ? path : null; }
+        q.push(n);
+      }
+    }
+    return null;
+  }
+  const MODES = ['hold', 'expand', 'attack'];
   function command(S, cmd) { S.queue.push(cmd); }
   function apply(C, S, cmd) {
     const p = S.players[cmd.p]; if (!p || !p.alive || S.over) return;
     if (cmd.t === 'epoch') {
       const k = epochCost(p); if (k && p.gold >= k) { p.gold -= k; p.epoch++; S.log.push([S.tick, `${p.name} reached the ${EPOCHS[p.epoch]}`]); }
-    } else if (cmd.t === 'attack') {
-      const pct = Math.max(5, Math.min(100, cmd.pct | 0)), tg = cmd.target | 0;
-      if (tg === p.id || (tg >= 0 && (!S.players[tg] || !S.players[tg].alive || S.tick < TRUCE_TICKS))) return;
-      const budget = Math.floor(p.gold * pct / 100); if (budget < 50) return;
-      p.gold -= budget;
-      const a = S.attacks.find(x => x.p === p.id && x.target === tg);
-      if (a) a.budget += budget; else S.attacks.push({ p: p.id, target: tg, budget });
+    } else if (cmd.t === 'build') {
+      const type = cmd.type === 'arm' ? 'arm' : 'inf', n = Math.max(1, Math.min(50, cmd.count | 0)), cost = UNITS[type].cost * n;
+      if (p.gold < cost) return;
+      let cell = cmd.cell | 0;
+      if (!(cell >= 0 && cell < S.N && S.owner[cell] === p.id)) cell = S.owner[p.home] === p.id ? p.home : S.owner.indexOf(p.id);
+      if (cell < 0) return;
+      const mode = MODES.includes(cmd.mode) ? cmd.mode : p.stance;
+      if (p.stacks >= T.MAX_STACKS) {
+        // at the squad limit new troops join a squad already standing there
+        const here = S.units.find(u => u.p === p.id && u.cell === cell && !u.path.length) || S.units.find(u => u.p === p.id && u.cell === cell);
+        if (!here) return;
+        p.gold -= cost; here[type] += n; return;
+      }
+      p.gold -= cost;
+      addUnit(S, p.id, cell, type === 'inf' ? n : 0, type === 'arm' ? n : 0, mode); p.stacks++;
+    } else if (cmd.t === 'move') {
+      const u = S.units.find(x => x.id === cmd.u && x.p === p.id); if (!u) return;
+      const to = cmd.to | 0; if (!(to >= 0 && to < S.N)) return;
+      const path = route(C, S, u.cell, to, 40); if (!path) return;
+      let mover = u;
+      const pct = Math.max(10, Math.min(100, cmd.pct | 0));
+      if (pct < 100 && size(u) > 1 && p.stacks < T.MAX_STACKS) {
+        const inf = Math.floor(u.inf * pct / 100), arm = Math.floor(u.arm * pct / 100);
+        if (inf + arm > 0 && inf + arm < size(u)) { u.inf -= inf; u.arm -= arm; mover = addUnit(S, p.id, u.cell, inf, arm, 'move'); p.stacks++; }
+      }
+      mover.path = path; mover.prog = 0; mover.cap = 0; mover.mode = 'move';
+      S.lastMoved = mover.id;
+    } else if (cmd.t === 'mode') {
+      const u = S.units.find(x => x.id === cmd.u && x.p === p.id); if (!u) return;
+      if (!MODES.includes(cmd.mode)) return;
+      u.mode = cmd.mode; u.path = []; u.prog = 0;
+    } else if (cmd.t === 'auto') {
+      p.auto = Math.max(0, Math.min(3, cmd.v | 0));
+    } else if (cmd.t === 'stance') {
+      if (MODES.includes(cmd.v)) p.stance = cmd.v;
     }
+  }
+  // the nearest wild area (or, when attacking, a rival's area) a squad can reach through its own land,
+  // not already wanted by another of its squads; wild land wins a tie
+  function nearestWild(C, S, u, taken, hostile) {
+    const prev = new Int16Array(S.N).fill(-2), dist = new Int16Array(S.N); prev[u.cell] = -1; const q = [u.cell];
+    let best = -1, bestD = 99, bestV = -1;
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i]; if (dist[c] >= bestD || dist[c] >= T.SEARCH) break;
+      for (const list of [C.cells[c].n, C.cells[c].s]) for (const n of list) {
+        if (prev[n] !== -2) continue; prev[n] = c; dist[n] = dist[c] + 1;
+        const o = S.owner[n];
+        if ((o === -1 || (hostile && o !== u.p)) && !taken.has(n)) {
+          const v = C.cells[n].val + (o === -1 ? 100 : 0);
+          if (dist[n] < bestD || (dist[n] === bestD && (v > bestV || (v === bestV && n < best)))) { best = n; bestD = dist[n]; bestV = v; }
+        } else if (o === u.p) q.push(n);
+      }
+    }
+    if (best < 0) return null;
+    const path = []; for (let x = best; x !== u.cell; x = prev[x]) path.push(x); path.reverse();
+    return path;
   }
   function step(C, S) {
     if (S.over) return;
@@ -1909,38 +2011,114 @@ const MER = (() => {
     for (const cmd of S.queue) apply(C, S, cmd);
     S.queue = [];
     recount(C, S);
-    // income and interest
+    // income, interest, upkeep and automatic training
     for (const p of S.players) {
       if (!p.alive) continue;
-      const interest = Math.min(Math.floor(p.gold * INTEREST_BP / 10000), p.income * 2);
-      p.gold = Math.min(p.gold + p.income + interest, 4000 + p.cells * 600 + epochCost(p) * 2);
-    }
-    // attacks: conquer the cheapest-to-hold border cells first, a few per tick
-    for (const a of S.attacks) {
-      const p = S.players[a.p]; if (!p.alive || a.budget <= 0) { a.done = true; continue; }
-      const speed = 1 + (p.epoch >> 1), front = [];
-      for (let c = 0; c < S.N; c++) {
-        if (S.owner[c] !== a.target) continue;
-        let own = 0, sea = 1;
-        for (const n of C.cells[c].n) if (S.owner[n] === p.id) { own++; sea = 0; }
-        if (!own) for (const n of C.cells[c].s) if (S.owner[n] === p.id) { own = 1; break; }
-        if (own) front.push([own, c, sea]);
+      const interest = Math.min(Math.floor(p.gold * T.INTEREST_BP / 10000), p.income * 2);
+      p.gold = Math.min(p.gold + p.income + interest - p.upkeep, 4000 + p.cells * 600 + epochCost(p) * 2);
+      if (p.gold < 0) {
+        // unpaid troops leave, one at a time from the biggest squad
+        p.gold = 0; let big = null;
+        for (const u of S.units) if (u.p === p.id && (!big || size(u) > size(big))) big = u;
+        if (big) { if (big.inf) big.inf--; else big.arm--; }
       }
-      if (!front.length) { a.done = true; continue; }
-      front.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
-      let took = 0;
-      for (const [, c, sea] of front) {
-        if (took >= speed) break;
-        const k = cellCost(C, S, p, c, sea);
-        if (a.budget < k) { a.done = true; break; }
-        a.budget -= k; took++;
-        if (a.target >= 0) { const q = S.players[a.target]; q.gold -= Math.min(q.gold, Math.floor(k / 3)); }
-        S.owner[c] = p.id;
+      // automatic training: 1 infantry, 2 mixed, 3 mostly armor; saves up for the next era first
+      if (p.auto) {
+        const reserve = 300 + Math.floor(epochCost(p) / 3);
+        const arm = p.auto === 3 ? (S.tick + p.id) % 4 !== 0 : p.auto === 2 && (S.tick + p.id) % 3 === 0;
+        const cost = arm ? UNITS.arm.cost * 2 : UNITS.inf.cost * T.SQUAD;
+        if (p.gold >= reserve + cost && p.income > p.upkeep) apply(C, S, { p: p.id, t: 'build', type: arm ? 'arm' : 'inf', count: arm ? 2 : T.SQUAD, cell: p.home });
       }
-      if (!took) a.done = true;
     }
-    for (const a of S.attacks) if (a.done && a.budget > 0) { S.players[a.p].gold += a.budget; a.budget = 0; }
-    S.attacks = S.attacks.filter(a => !a.done);
+    recount(C, S);
+    const war = S.tick >= TRUCE_TICKS;
+    // where each area's squads stand
+    const at = new Map();
+    for (const u of S.units) { if (!at.has(u.cell)) at.set(u.cell, []); at.get(u.cell).push(u); }
+    const enemyAt = (c, pid) => { const l = at.get(c); return !!l && l.some(v => v.p !== pid && size(v) > 0); };
+    // expanding squads pick the next wild area; big ones split so the land grows in several places at once
+    const taken = new Map();
+    for (const p of S.players) taken.set(p.id, new Set());
+    for (const u of S.units) if (u.path.length) taken.get(u.p).add(u.path[u.path.length - 1]);
+    const born = [];
+    for (const u of S.units) {
+      if ((u.mode !== 'expand' && u.mode !== 'attack') || u.path.length || !size(u) || S.owner[u.cell] !== u.p || enemyAt(u.cell, u.p)) continue;
+      const tk = taken.get(u.p), pl = S.players[u.p], hostile = war && u.mode === 'attack';
+      while (size(u) >= T.SQUAD * 2 && pl.stacks < T.MAX_STACKS) {
+        const inf = Math.min(u.inf, T.SQUAD), arm = inf < T.SQUAD ? Math.min(u.arm, Math.ceil((T.SQUAD - inf) / 3)) : 0;
+        const path = nearestWild(C, S, u, tk, hostile); if (!path) break;
+        u.inf -= inf; u.arm -= arm;
+        const v = { id: S.nextId++, p: u.p, cell: u.cell, inf, arm, wi: 0, wa: 0, path, prog: 0, cap: 0, mode: u.mode };
+        born.push(v); tk.add(path[path.length - 1]); pl.stacks++;
+      }
+      const path = nearestWild(C, S, u, tk, hostile);
+      if (path) { u.path = path; u.prog = 0; tk.add(path[path.length - 1]); }
+      else if (u.mode === 'expand') u.mode = 'hold';
+    }
+    for (const v of born) { S.units.push(v); at.get(v.cell).push(v); }
+    // movement: a squad moves on only once the area it stands on is its player's
+    const dist = new Map();
+    for (const u of S.units) {
+      if (!u.path.length || !size(u)) continue;
+      if (S.owner[u.cell] !== u.p || enemyAt(u.cell, u.p)) continue;
+      const nx = u.path[0], o = S.owner[nx];
+      const stop = () => { u.path = []; u.prog = 0; if (u.mode === 'move') u.mode = 'hold'; };
+      // no stepping onto a rival's land or squads during the truce
+      if (!war && ((o >= 0 && o !== u.p) || enemyAt(nx, u.p))) { stop(); continue; }
+      // limited reach: no more than a few steps past your own land
+      if (o !== u.p) {
+        if (!dist.has(u.p)) dist.set(u.p, distFromLand(C, S, u.p));
+        if (dist.get(u.p)[nx] > rangeOf(u)) { stop(); continue; }
+      }
+      u.prog++;
+      if (u.prog >= stepTicks(C, S, u, nx)) {
+        const list = at.get(u.cell); list.splice(list.indexOf(u), 1);
+        u.cell = nx; u.path.shift(); u.prog = 0; u.cap = 0;
+        if (!at.has(nx)) at.set(nx, []); at.get(nx).push(u);
+        if (!u.path.length && u.mode === 'move') u.mode = 'hold';
+      }
+    }
+    // battles: squads of different players in the same area fight; defenders on their own land hit harder
+    if (war) {
+      const hits = new Map();
+      for (const [c, list] of at) {
+        const live = list.filter(v => size(v) > 0); if (live.length < 2) continue;
+        if (!live.some(v => v.p !== live[0].p)) continue;
+        for (const v of live) {
+          const foes = live.filter(w => w.p !== v.p);
+          let d1000 = (v.inf * UNITS.inf.atk + v.arm * UNITS.arm.atk) * POW[S.players[v.p].epoch];
+          if (S.owner[c] === v.p) d1000 = Math.floor(d1000 * T.HOME_BONUS / 100);
+          const d = Math.floor(d1000 / 1000) + ((S.rnd() % 1000) < d1000 % 1000 ? 1 : 0);
+          const each = Math.floor(d / foes.length), rest = d - each * foes.length;
+          foes.forEach((w, i) => hits.set(w, (hits.get(w) || 0) + each + (i < rest ? 1 : 0)));
+        }
+      }
+      for (const [w, d] of hits) {
+        const hi = w.inf * UNITS.inf.hp, ha = w.arm * UNITS.arm.hp, tot = hi + ha; if (!tot) continue;
+        const di = Math.floor(d * hi / tot), da = d - di;
+        w.wi += di; w.wa += da;
+        const ki = Math.min(w.inf, Math.floor(w.wi / UNITS.inf.hp)), ka = Math.min(w.arm, Math.floor(w.wa / UNITS.arm.hp));
+        w.inf -= ki; w.wi -= ki * UNITS.inf.hp; w.arm -= ka; w.wa -= ka * UNITS.arm.hp;
+        if (!w.inf) w.wi = 0;
+        if (!w.arm) w.wa = 0;
+      }
+    }
+    // claiming: squads on land that isn't theirs, with no enemy squads there, take it over time
+    for (const u of S.units) {
+      if (!size(u) || S.owner[u.cell] === u.p || enemyAt(u.cell, u.p)) continue;
+      if (S.owner[u.cell] >= 0 && !war) continue;
+      u.cap += Math.floor((u.inf * UNITS.inf.ctrl + u.arm * UNITS.arm.ctrl) * POW[S.players[u.p].epoch] / 100);
+      if (u.cap >= claimNeed(C, S, S.players[u.p], u.cell)) { S.owner[u.cell] = u.p; u.cap = 0; }
+    }
+    // tidy up: drop empty squads and merge squads that hold the same area
+    S.units = S.units.filter(u => size(u) > 0);
+    const keep = new Map();
+    for (const u of S.units) {
+      if (u.path.length || u.mode !== 'hold') continue;
+      const k = u.p * 4096 + u.cell, m = keep.get(k);
+      if (m) { m.inf += u.inf; m.arm += u.arm; u.inf = u.arm = 0; } else keep.set(k, u);
+    }
+    S.units = S.units.filter(u => size(u) > 0);
     // disasters from the past week's real earthquakes
     for (let c = 0; c < S.N; c++) if (S.dmg[c]) S.dmg[c]--;
     if (S.quakes.length && S.tick > 0 && S.tick % QUAKE_EVERY === 0) {
@@ -1950,41 +2128,53 @@ const MER = (() => {
       S.log.push([S.tick, `Earthquake near ${label}: ${hit} claimed area${hit === 1 ? '' : 's'} earn nothing for 30 seconds`]);
     }
     recount(C, S);
-    for (const p of S.players) if (p.alive && !p.cells) { p.alive = false; S.attacks = S.attacks.filter(a => a.p !== p.id); S.log.push([S.tick, `${p.name} was eliminated`]); }
+    for (const p of S.players) if (p.alive && !p.cells) { p.alive = false; S.log.push([S.tick, `${p.name} was eliminated`]); }
+    S.units = S.units.filter(u => S.players[u.p].alive);
     const land = S.N, alive = S.players.filter(p => p.alive);
     const top = alive.slice().sort((a, b) => b.cells - a.cells || a.id - b.id)[0];
     if (!S.players[0].alive) S.over = { win: false, who: top ? top.id : -1 };
     else if (alive.length === 1 || top.cells * 100 >= land * WIN_PCT) S.over = { win: top.id === 0, who: top.id };
     S.tick++;
   }
+  // computer players: advance eras and send big squads at the weakest neighbour's land
   function bots(C, S) {
-    const lv = S.level, every = [20, 12, 7][lv], share = [30, 40, 55][lv];
+    const lv = S.level, every = [25, 15, 8][lv];
     for (const p of S.players) {
       if (!p.bot || !p.alive || (S.tick + p.id * 3) % every) continue;
       const r = S.rnd() % 100, k = epochCost(p);
-      if (k && p.gold >= k * (lv === 2 ? 1.15 : 1.4) && r < 45) { command(S, { p: p.id, n: 0, t: 'epoch' }); continue; }
-      if (S.attacks.some(a => a.p === p.id) || p.gold < 1200) continue;
-      // neighbours: wild land first, then the weakest neighbouring player
-      const near = new Map();
+      if (k && p.gold >= k * (lv === 2 ? 11 : 13) / 10 && r < 45) { command(S, { p: p.id, n: 0, t: 'epoch' }); continue; }
+      if (S.tick < TRUCE_TICKS) continue;
+      if (p.stance !== 'attack') command(S, { p: p.id, n: 0, t: 'stance', v: 'attack' });
+      // idle squads go on the attack, keeping a share at home to defend
+      const keepHome = [3, 2, 1][lv];
+      let idle = S.units.filter(u => u.p === p.id && !u.path.length && u.mode === 'hold');
+      for (const u of idle.slice(keepHome)) command(S, { p: p.id, n: u.id, t: 'mode', u: u.id, mode: 'attack' });
+      if (r > 75 && lv < 2) continue;
+      const power = q => (q.troops + 1) * POW[q.epoch];
+      let best = -1, bestScore = -1;
       for (let c = 0; c < S.N; c++) {
-        if (S.owner[c] !== p.id) continue;
-        for (const n of C.cells[c].n) { const o = S.owner[n]; if (o !== p.id) near.set(o, (near.get(o) || 0) + 1); }
+        const o = S.owner[c]; if (o < 0 || o === p.id) continue;
+        let near = false; for (const n of C.cells[c].n) if (S.owner[n] === p.id) { near = true; break; }
+        if (!near) continue;
+        const sc = Math.floor(1e9 / power(S.players[o])) + C.cells[c].val * 50;
+        if (sc > bestScore) { bestScore = sc; best = c; }
       }
-      if (near.has(-1) && (r < 90 || S.tick < TRUCE_TICKS)) { command(S, { p: p.id, n: 0, t: 'attack', target: -1, pct: share }); continue; }
-      let tg = null;
-      for (const [o] of near) if (o >= 0) { const q = S.players[o]; if (!tg || q.gold * POW[q.epoch] < tg.gold * POW[tg.epoch]) tg = q; }
-      if (tg && S.tick >= TRUCE_TICKS && (p.gold * POW[p.epoch] > tg.gold * POW[tg.epoch] * 1.2 || r < 10)) command(S, { p: p.id, n: 0, t: 'attack', target: tg.id, pct: share + 15 });
+      if (best < 0) continue;
+      const minSize = [24, 18, 14][lv];
+      let pick = null;
+      for (const u of S.units) if (u.p === p.id && !u.path.length && size(u) >= minSize && (!pick || size(u) > size(pick))) pick = u;
+      if (pick) command(S, { p: p.id, n: pick.id, t: 'move', u: pick.id, to: best, pct: 100 });
     }
   }
   function stateHash(S) {
     let h = 0x811c9dc5;
     const mix = x => { h ^= x & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 8) & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 16) & 0xff; h = Math.imul(h, 0x01000193); h ^= (x >>> 24) & 0xff; h = Math.imul(h, 0x01000193); };
     mix(S.tick); for (let c = 0; c < S.N; c++) mix(S.owner[c] + 1 + (S.dmg[c] << 8));
-    for (const p of S.players) { mix(p.gold); mix(p.epoch); mix(p.alive ? 1 : 0); }
-    for (const a of S.attacks) { mix(a.p); mix(a.target + 1); mix(a.budget); }
+    for (const p of S.players) { mix(p.gold); mix(p.epoch); mix(p.alive ? 1 : 0); mix(p.auto); }
+    for (const u of S.units) { mix(u.id); mix(u.p); mix(u.cell); mix(u.inf); mix(u.arm); mix(u.wi); mix(u.wa); mix(u.prog); mix(u.cap); for (const c of u.path) mix(c); }
     return (h >>> 0).toString(16).padStart(8, '0');
   }
-  return { TICK_MS, TRUCE_TICKS, INCOME_DIV, EPOCHS, POW, COST, COLORS, NAMES, START_VALUE, newGame, step, bots, command, cellCost, epochCost, stateHash };
+  return { stepTicks, T, MODES, UNITS, UNIT_NAMES, TICK_MS, TRUCE_TICKS, EPOCHS, POW, COST, COLORS, NAMES, START_VALUE, newGame, step, bots, command, cellCost, claimNeed, epochCost, stateHash, rangeOf, distFromLand };
 })();
 
 // ---------- Meridian: board, panel and input ----------
@@ -2085,7 +2275,7 @@ function merPanel() {
   const el = $('#game'); el.hidden = !merOn(); if (!merOn()) return;
   if (!MS) {
     el.innerHTML = `<div class="ghead"><h2>Meridian</h2><button class="ib mini" id="gClose" aria-label="Turn the game off" title="Turn the game off">&#10005;</button></div>
-      <p class="kn gintro">Grow your territory across the globe against computer players. Gold comes from the land you hold and from interest on what you save. Richer, denser and forested land pays more, and every start area is worth the same.</p>
+      <p class="kn gintro">Train troops and send them across the globe to claim land against computer players. Gold comes from the land you hold and from interest on what you save. Richer, denser and forested land pays more, and every start area is worth the same.</p>
       <div class="grow"><label for="gBots">Rivals</label><select id="gBots">${[2, 3, 4, 5, 6, 7].map(n => `<option${n === 5 ? ' selected' : ''}>${n}</option>`).join('')}</select>
       <label for="gLevel">Bots</label><select id="gLevel"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option></select></div>
       <div class="grow"><label for="gEra">Starting era</label><select id="gEra">${MER.EPOCHS.slice(0, 7).map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select></div>
@@ -2094,39 +2284,120 @@ function merPanel() {
     $('#gStart').onclick = merStart; $('#gClose').onclick = () => { $('#lyGame').checked = false; merToggle(); };
     return;
   }
-  const me = MS.players[0], k = MER.epochCost(me), tl = Math.max(0, MER.TRUCE_TICKS - MS.tick);
-  const rank = MS.players.slice().sort((a, b) => b.cells - a.cells || a.id - b.id);
+  const me = MS.players[0], tl = Math.max(0, MER.TRUCE_TICKS - MS.tick), e = me.epoch;
+  const U = MER.UNITS, sq = MER.T.SQUAD, nI = MER.UNIT_NAMES.inf[e], nA = MER.UNIT_NAMES.arm[e];
   el.innerHTML = `<div class="ghead"><h2>Meridian</h2><span class="kn" id="gClock"></span><button class="ib mini" id="gClose" aria-label="Turn the game off" title="Turn the game off">&#10005;</button></div>
     ${MS.over ? `<p class="gover">${MS.over.win ? 'You win! You hold the most land on Earth.' : me.alive ? `${esc(MS.players[MS.over.who].name)} won this one.` : 'You were knocked out.'}</p>` : ''}
-    <div class="gstats"><span><b id="gGold"></b> gold</span><span><b id="gInc"></b>/s</span><span><b id="gCells"></b> areas</span><span>rank <b id="gRank"></b></span></div>
+    <div class="gstats"><span><b id="gGold"></b> gold</span><span><b id="gInc"></b>/s</span><span><b id="gTroops"></b> troops</span><span><b id="gCells"></b> areas</span><span>rank <b id="gRank"></b></span></div>
     <div class="grow"><span id="gEpoch"></span><button class="tb" id="gAdv"></button></div>
-    <div class="grow"><label for="gPct">Send</label><input type="range" id="gPct" min="10" max="100" step="5" value="${merPct}"><span id="gPctV">${merPct}%</span></div>
-    <p class="kn" id="gHint">${tl ? `Truce for ${Math.ceil(tl / 5)} s: claim wild land now.` : 'Click wild land or a rival next to you to send gold at it.'}</p>
-    <ol class="glb">${rank.map(p => `<li class="${p.alive ? '' : 'out'}"><span class="dot" style="color:#${new THREE.Color(p.color).getHexString()}"></span>${esc(p.name)}<small>${p.cells} · ${esc(MER.EPOCHS[p.epoch].replace(' Age', ''))}</small></li>`).join('')}</ol>
+    <div class="grow"><button class="tb" id="gInf" title="Infantry claim land fast and hit hard">+${sq} ${esc(nI)} · ${U.inf.cost * sq}</button><button class="tb" id="gArm" title="Armor hits as hard, costs more and takes far more damage">+2 ${esc(nA)} · ${U.arm.cost * 2}</button></div>
+    <div class="grow gopt"><label for="gAuto">Auto-train</label><select id="gAuto"><option value="0">Off</option><option value="1">Infantry</option><option value="2">Mixed</option><option value="3">Mostly armor</option></select>
+      <label for="gStance">New troops</label><select id="gStance"><option value="expand">Claim wild land</option><option value="attack">Attack rivals too</option><option value="hold">Hold</option></select></div>
+    <div id="gSel"></div>
+    <p class="kn" id="gHint">${tl ? `Truce for ${Math.ceil(tl / 5)} s: claim wild land now. Tap one of your squads to command it.` : 'Tap one of your squads, then tap where to send it.'}</p>
+    <ol class="glb" id="gLb"></ol>
     <ul class="glog" id="gLog"></ul>
     <div class="grow"><button class="tb" id="gPause">${merPaused ? 'Resume' : 'Pause'}</button><button class="tb" id="gNew">New game</button></div>`;
-  $('#gPct').oninput = e => { merPct = +e.target.value; $('#gPctV').textContent = merPct + '%'; };
+  $('#gAuto').value = String(me.auto); $('#gStance').value = me.stance;
+  $('#gAuto').onchange = ev => MER.command(MS, { p: 0, n: merSeq++, t: 'auto', v: +ev.target.value });
+  $('#gStance').onchange = ev => MER.command(MS, { p: 0, n: merSeq++, t: 'stance', v: ev.target.value });
+  $('#gInf').onclick = () => MER.command(MS, { p: 0, n: merSeq++, t: 'build', type: 'inf', count: sq, cell: merBuildAt() });
+  $('#gArm').onclick = () => MER.command(MS, { p: 0, n: merSeq++, t: 'build', type: 'arm', count: 2, cell: merBuildAt() });
   $('#gAdv').onclick = () => { MER.command(MS, { p: 0, n: merSeq++, t: 'epoch' }); };
   $('#gPause').onclick = () => { merPaused = !merPaused; merPanel(); };
-  $('#gNew').onclick = () => { merStop(); MS = null; merPick = -1; merPaint(); merPanel(); };
+  $('#gNew').onclick = () => { merStop(); MS = null; merPick = -1; merSel = 0; merPaint(); merPanel(); };
   $('#gClose').onclick = () => { $('#lyGame').checked = false; merToggle(); };
-  merLogShown = -1; merStats();
+  merLogShown = -1; merSelShown = ''; merBoard(); merStats();
 }
-let merPct = 40, merSeq = 0;
+let merPct = 100, merSeq = 0, merSel = 0, merSelShown = '', merEpShown = -1;
+function merBoard() {
+  const lb = $('#gLb'); if (!lb || !MS) return;
+  const rank = MS.players.slice().sort((a, b) => b.cells - a.cells || a.id - b.id);
+  lb.innerHTML = rank.map(p => `<li class="${p.alive ? '' : 'out'}"><span class="dot" style="color:#${new THREE.Color(p.color).getHexString()}"></span>${esc(p.name)}<small>${p.cells} · ${fmtG(p.troops)} troops · ${esc(MER.EPOCHS[p.epoch].replace(' Age', ''))}</small></li>`).join('');
+}
+const merUnit = id => MS && MS.units.find(u => u.id === id);
+// new troops appear where the selected squad stands, if that land is yours, otherwise at home
+function merBuildAt() { const u = merUnit(merSel); return u && MS.owner[u.cell] === 0 ? u.cell : MS.players[0].home; }
+const MODE_TEXT = { hold: 'holding', expand: 'claiming wild land', attack: 'attacking', move: 'on the move' };
+function merSquadText(u) {
+  const e = MS.players[u.p].epoch, parts = [];
+  if (u.inf) parts.push(`${u.inf} ${MER.UNIT_NAMES.inf[e]}`);
+  if (u.arm) parts.push(`${u.arm} ${MER.UNIT_NAMES.arm[e]}`);
+  return parts.join(', ');
+}
+function merSelBox() {
+  const box = $('#gSel'); if (!box) return;
+  const u = merUnit(merSel);
+  if (!u) { if (merSelShown !== 'none') { box.innerHTML = ''; merSelShown = 'none'; } merSel = 0; return; }
+  const key = `${u.id}|${u.inf}|${u.arm}|${u.mode}|${u.path.length ? 1 : 0}`;
+  if (key === merSelShown) return; merSelShown = key;
+  box.innerHTML = `<div class="gsel"><b>${esc(merSquadText(u))}</b><span class="kn">${esc(MODE_TEXT[u.mode] || '')} · reach ${MER.rangeOf(u)} areas past your land</span>
+    <div class="grow"><button class="tb${u.mode === 'hold' ? ' on' : ''}" data-m="hold">Hold</button><button class="tb${u.mode === 'expand' ? ' on' : ''}" data-m="expand">Claim</button><button class="tb${u.mode === 'attack' ? ' on' : ''}" data-m="attack">Attack</button></div>
+    <div class="grow"><label for="gPct">Send</label><input type="range" id="gPct" min="10" max="100" step="10" value="${merPct}"><span id="gPctV">${merPct}%</span><button class="ib mini" id="gDesel" aria-label="Deselect squad" title="Deselect">&#10005;</button></div></div>`;
+  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => MER.command(MS, { p: 0, n: merSeq++, t: 'mode', u: u.id, mode: b.dataset.m }));
+  $('#gPct').oninput = ev => { merPct = +ev.target.value; $('#gPctV').textContent = merPct + '%'; };
+  $('#gDesel').onclick = () => { merSel = 0; merSelBox(); dirty = true; };
+}
 function merStats() {
   if (!MS || $('#game').hidden || !$('#gGold')) return;
-  const me = MS.players[0], k = MER.epochCost(me);
-  $('#gGold').textContent = fmtG(me.gold); $('#gInc').textContent = fmtG(me.income * 5); $('#gCells').textContent = me.cells;
+  const me = MS.players[0], k = MER.epochCost(me), U = MER.UNITS;
+  if (me.epoch !== merEpShown) { merEpShown = me.epoch; merPanel(); return; }
+  $('#gGold').textContent = fmtG(me.gold); $('#gInc').textContent = fmtG((me.income - me.upkeep) * 5); $('#gCells').textContent = me.cells; $('#gTroops').textContent = fmtG(me.troops);
   $('#gEpoch').textContent = MER.EPOCHS[me.epoch];
   $('#gRank').textContent = `${1 + MS.players.filter(p => p.cells > me.cells).length} of ${MS.players.length}`;
   const adv = $('#gAdv'); adv.textContent = k ? `Advance: ${fmtG(k)}` : 'Final era'; adv.disabled = !k || me.gold < k || !!MS.over || !me.alive;
+  $('#gInf').disabled = me.gold < U.inf.cost * MER.T.SQUAD || !!MS.over; $('#gArm').disabled = me.gold < U.arm.cost * 2 || !!MS.over;
   const s = Math.floor(MS.tick / 5); $('#gClock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   if (MS.log.length !== merLogShown) { merLogShown = MS.log.length; $('#gLog').innerHTML = MS.log.slice(-3).reverse().map(x => `<li>${esc(x[1])}</li>`).join(''); }
+  merSelBox();
+}
+// squads are drawn on the label layer: a circle for infantry, a square when armor leads, with the troop count
+const merScr = new Map();
+function merUnitPos(u) {
+  if (!u.path.length || !u.prog) return merPos[u.cell];
+  const k = Math.min(1, u.prog / MER.stepTicks(MC, MS, u, u.path[0]));
+  return merPos[u.cell].clone().lerp(merPos[u.path[0]], k).normalize();
+}
+function merDrawUnits() {
+  merScr.clear();
+  if (!MS || !merOn() || !merLayer.visible) return;
+  lctx.setTransform(dpr, 0, 0, dpr, 0, 0); lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+  const W = innerWidth, H = innerHeight, cam = camera.position, seen = new Map();
+  const sel = merUnit(merSel);
+  if (sel && sel.path.length) {
+    lctx.strokeStyle = 'rgba(255,255,255,.7)'; lctx.setLineDash([4, 4]); lctx.lineWidth = 1.5; lctx.beginPath();
+    let first = true;
+    for (const c of [sel.cell, ...sel.path]) { if (merPos[c].dot(cam) < 1.01) { first = true; continue; } tmp.copy(merPos[c]).project(camera); const x = (tmp.x + 1) / 2 * W, y = (1 - tmp.y) / 2 * H; first ? lctx.moveTo(x, y) : lctx.lineTo(x, y); first = false; }
+    lctx.stroke(); lctx.setLineDash([]);
+  }
+  for (const u of MS.units) {
+    const p = merUnitPos(u); if (p.dot(cam) < 1.01) continue;
+    tmp.copy(p).project(camera);
+    let x = (tmp.x + 1) / 2 * W, y = (1 - tmp.y) / 2 * H;
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    const k = Math.round(x / 6) * 9999 + Math.round(y / 6), n = seen.get(k) || 0; seen.set(k, n + 1);
+    if (n) { x += Math.cos(n * 2.1) * 9; y += Math.sin(n * 2.1) * 9; }
+    const tot = u.inf + u.arm, r = 6 + Math.min(8, Math.log2(tot + 1) * 1.6), col = '#' + new THREE.Color(MER.COLORS[u.p]).getHexString();
+    lctx.beginPath();
+    if (u.arm * 3 > u.inf) lctx.rect(x - r, y - r, r * 2, r * 2); else lctx.arc(x, y, r, 0, Math.PI * 2);
+    lctx.fillStyle = col; lctx.globalAlpha = .9; lctx.fill(); lctx.globalAlpha = 1;
+    lctx.lineWidth = u.id === merSel ? 3 : 1.5; lctx.strokeStyle = u.id === merSel ? '#fff' : 'rgba(0,10,20,.85)'; lctx.stroke();
+    lctx.font = '600 10px system-ui,sans-serif'; lctx.fillStyle = '#001018'; lctx.fillText(tot > 999 ? Math.round(tot / 100) / 10 + 'k' : String(tot), x, y + 0.5);
+    merScr.set(u.id, [x, y, r]);
+  }
+}
+function merUnitAt(cx, cy, mine) {
+  let best = null, bd = 1e9;
+  for (const [id, [x, y, r]] of merScr) {
+    const u = merUnit(id); if (!u || (mine && u.p !== 0)) continue;
+    const d = Math.hypot(x - cx, y - cy); if (d < Math.max(14, r + 4) && d < bd) { bd = d; best = u; }
+  }
+  return best;
 }
 function merSetup() {
   // start spots and quake reach need trigonometry, so they are worked out here, outside the simulation
   const bots = +$('#gBots').value, era = +$('#gEra').value, level = +$('#gLevel').value, seed = (Math.random() * 4294967296) >>> 0;
-  const ok = MC.cells.map((c, i) => i).filter(i => MC.cells[i].n.length >= 3);
+  const ok = MC.cells.map((c, i) => i).filter(i => MC.cells[i].n.length >= 4 && MC.cells[i].co !== 'Antarctica' && MC.cells[i].co !== 'Greenland');
   let r = seed; const rnd = () => (r = (Math.imul(r, 1103515245) + 12345) >>> 0);
   const seeds = [merPick >= 0 ? merPick : ok[rnd() % ok.length]];
   while (seeds.length < bots + 1) {
@@ -2147,7 +2418,7 @@ function merSetup() {
 }
 function merStart() {
   if (!MC) return;
-  merStop(); MS = MER.newGame(MC, merSetup()); merPick = -1; merPaused = false; merSeq = 0;
+  merStop(); MS = MER.newGame(MC, merSetup()); merPick = -1; merPaused = false; merSeq = 0; merSel = 0;
   merPaint(); merPanel();
   const s0 = MC.cells[MS.owner.indexOf(0)];
   if (s0) flyTo(s0.lo, s0.la, 1.4, 1400);
@@ -2159,25 +2430,32 @@ function merTick() {
   if (MS.over) { merStop(); merPanel(); return; }
   MER.bots(MC, MS); MER.step(MC, MS);
   merPaint(); merStats();
-  if (MS.over || MS.tick % 25 === 0) merPanel();
+  if (MS.over) merPanel(); else if (MS.tick % 25 === 0) merBoard();
 }
 function merClick(cx, cy) {
   if (!merOn() || !MC) return false;
-  const c = merCellAt(cx, cy); if (c < 0) return false;
-  if (!MS) { merPick = c; merPaint(); merPanel(); return true; }
-  if (MS.over || !MS.players[0].alive) return true;
-  const o = MS.owner[c]; if (o === 0) return true;
-  const hint = $('#gHint');
+  if (!MS) { const c = merCellAt(cx, cy); if (c < 0) return false; merPick = c; merPaint(); merPanel(); return true; }
+  if (MS.over || !MS.players[0].alive) return !!merUnitAt(cx, cy, false) || merCellAt(cx, cy) >= 0;
+  const mine = merUnitAt(cx, cy, true), hint = $('#gHint');
+  if (mine && mine.id !== merSel) { merSel = mine.id; merSelBox(); if (hint) hint.textContent = 'Tap land to send this squad there. Tap it again to deselect.'; dirty = true; return true; }
+  if (mine && mine.id === merSel) { merSel = 0; merSelBox(); dirty = true; return true; }
+  const foe = merUnitAt(cx, cy, false), c = foe ? foe.cell : merCellAt(cx, cy);
+  if (c < 0) return false;
+  const u = merUnit(merSel);
+  if (!u) { if (hint) hint.textContent = 'Tap one of your squads first, then tap where to send it.'; return true; }
+  const o = MS.owner[c];
   if (o > 0 && MS.tick < MER.TRUCE_TICKS) { if (hint) hint.textContent = 'The truce is still on: claim wild land for now.'; return true; }
-  MER.command(MS, { p: 0, n: merSeq++, t: 'attack', target: o, pct: merPct });
-  if (hint) hint.textContent = o < 0 ? `Sending ${merPct}% of your gold into wild land.` : `Sending ${merPct}% of your gold against ${MS.players[o].name}.`;
+  MER.command(MS, { p: 0, n: merSeq++, t: 'move', u: u.id, to: c, pct: merPct });
+  if (hint) hint.textContent = o < 0 ? 'On the way to claim wild land.' : o === 0 ? 'Moving within your land.' : `Marching on ${MS.players[o].name}'s land. Squads can only go a few areas past your own land.`;
   return true;
 }
 function merHover(cx, cy) {
   if (!merOn() || !MC) return null;
+  const u = MS && merUnitAt(cx, cy, false);
+  if (u) return `<b>${esc(MS.players[u.p].name)}</b> <span>· ${esc(merSquadText(u))} · ${esc(MODE_TEXT[u.mode] || '')}</span>`;
   const c = merCellAt(cx, cy); if (c < 0) return null;
   const cell = MC.cells[c], o = MS ? MS.owner[c] : -1;
-  const who = o >= 0 ? MS.players[o].name : 'wild land', cost = MS && o !== 0 ? ` · about ${fmtG(MER.cellCost(MC, MS, MS.players[0], c, 0))} gold to take` : '';
+  const who = o >= 0 ? MS.players[o].name : 'wild land', cost = MS && o !== 0 ? ` · takes ${fmtG(MER.claimNeed(MC, MS, MS.players[0], c))} to claim` : '';
   return `<b>${esc(cell.co || 'Unnamed land')}</b> <span>· ${esc(who)} · pays ${cell.val}${cell.w ? ' (wonder or landmark)' : ''}${cost}</span>`;
 }
 async function merToggle() {
