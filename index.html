@@ -202,6 +202,7 @@ body.tmin #load.side{bottom:76px}
       <label><input type="checkbox" id="lyStates" checked>US states</label>
       <label><input type="checkbox" id="lyCounties" checked>US counties (when zoomed in)</label>
       <label><input type="checkbox" id="lyGrid" checked>Wire mesh</label>
+      <label><input type="checkbox" id="lyEq" checked>Equator</label>
       <label><input type="checkbox" id="lyLabels" checked>Place names</label>
     </div>
   </div>
@@ -492,6 +493,8 @@ async function init() {
   layers.coast = lineLayer(topojson.mesh(world, world.objects.countries, (a, b) => a === b && !US_IDS.has(a.id)), 1.0004, 0x8ff2ff, 1);
   layers.countries = lineLayer(topojson.mesh(world, world.objects.countries, (a, b) => a !== b && !US_IDS.has(a.id) && !US_IDS.has(b.id)), 1.00038, 0x5ccfff, 0.85);
   globe.add(layers.coast, layers.countries);
+  layers.equator = lineLayer({ coordinates: [[[-180, 0], [-90, 0], [0, 0], [90, 0], [180, 0]]] }, 1.0005, 0xffd23f, 0.8);
+  layers.equator.visible = $('#lyEq').checked; globe.add(layers.equator);
   for (const f of countriesFC.features) { const o = addPlace(f, 'country', f.properties.name === 'United States of America' ? 'United States' : f.properties.name, ''); if (o) countryList.push(o); }
 
   loadEl.textContent = ''; loadEl.className = 'side'; dirty = true;
@@ -771,7 +774,7 @@ $('#lyStorms').onchange = () => setStorms($('#lyStorms').checked);
 $('#storm').onclick = () => setStorms(!stormsOn());
 $('#rot').onclick = () => { autoRot = !autoRot; spinning = autoRot; $('#rot').setAttribute('aria-pressed', autoRot); dirty = true; };
 $('#home').onclick = () => { select(null); flyTo(HOME.lon, HOME.lat, homeAlt(), 1600); };
-for (const id of ['lyCountries', 'lyStates', 'lyCounties', 'lyGrid', 'lyLabels', 'lyPins']) $('#' + id).onchange = () => { pinLayer.visible = $('#lyPins').checked; dirty = true; if (typeof renderKeys === 'function') renderKeys(); };
+for (const id of ['lyCountries', 'lyStates', 'lyCounties', 'lyGrid', 'lyEq', 'lyLabels', 'lyPins']) $('#' + id).onchange = () => { pinLayer.visible = $('#lyPins').checked; if (layers.equator) layers.equator.visible = $('#lyEq').checked; dirty = true; if (typeof renderKeys === 'function') renderKeys(); };
 addEventListener('resize', resize);
 
 // ---------- news pins ----------
