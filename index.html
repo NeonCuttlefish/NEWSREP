@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://upload.wikimedia.org; connect-src 'self' https://en.wikipedia.org https://commons.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>World news globe</title>
 <meta name="claude:search" content="An interactive 3D world news globe drawn as a glowing blue wireframe mesh. Color-coded pins mark this week's news incidents and major events since 1990, each with a short summary. Search by keyword, browse past years with a timeline slider, and color countries by hundreds of public statistics like population, life expectancy, CO2 and literacy, with favorites. US states and counties show as you zoom in.">
@@ -110,8 +112,8 @@ select{flex:1;min-height:40px;font:inherit;font-size:15px;color:#ecfaff;backgrou
 #card .ph .pbox{height:110px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border-radius:8px;border:1px dashed rgba(120,200,255,.25);color:var(--dim);font-size:13px}
 #card .ph figcaption{font-size:12px;color:var(--dim);margin-top:4px}
 .ksym{display:inline-block;width:10px;height:10px;margin-right:8px;flex:none}
-.ksym.sq{background:#39ff88;box-shadow:0 0 6px #39ff88}
-.ksym.dm{background:#ffcf4a;transform:rotate(45deg) scale(.85);box-shadow:0 0 6px #ffcf4a}
+.ksym.sq{background:#39ff88;outline:2px solid #fff;outline-offset:0;box-shadow:0 0 0 3px #001018}
+.ksym.dm{background:#ffcf4a;transform:rotate(45deg) scale(.85);outline:2px solid #fff;box-shadow:0 0 0 3px #001018}
 .ksym.fr{background:none;border:2px solid currentColor;border-radius:2px;width:8px;height:8px}
 #card .pg{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--dim)}
 #card .pg:empty{display:none}
@@ -212,8 +214,7 @@ body.tmin #load.side{bottom:76px}
       <label><input type="checkbox" id="lyCounties" checked>US counties (when zoomed in)</label>
       <label><input type="checkbox" id="lyGrid" checked>Wire mesh</label>
       <label><input type="checkbox" id="lyEq" checked>Equator</label>
-      <label><input type="checkbox" id="lyGreen" checked>Green land mesh</label>
-      <label><input type="checkbox" id="lyForest" checked>Forests (bright green mesh and names)</label>
+      <label><input type="checkbox" id="lyForest" checked>Dense forests (green mesh and names)</label>
       <label><input type="checkbox" id="lyWonders" checked>Geological wonders (green squares)</label>
       <label><input type="checkbox" id="lyLandmarks" checked>Landmarks (gold diamonds)</label>
       <label><input type="checkbox" id="lyLabels" checked>Place names</label>
@@ -226,7 +227,7 @@ body.tmin #load.side{bottom:76px}
     <h3>Past events</h3>
     <p>Major events from 1990 on, compiled from Wikipedia's year pages. Use the year slider at the bottom to browse them.</p>
     <h3>Nature and landmarks</h3>
-    <p>Forest areas are the forest ecoregions of Ecoregions 2017 by RESOLVE (CC BY 4.0). They show where forest is the natural cover; some, like much of Europe's broadleaf forest region, are now largely farmland. Green squares mark geological wonders and gold diamonds mark famous landmarks. Their photos load from Wikipedia and Wikimedia Commons when you open one, each with its author and license.</p>
+    <p>Green marks dense forest: the tropical, mangrove, conifer and boreal forest ecoregions of Ecoregions 2017 by RESOLVE (CC BY 4.0). Broadleaf woodland regions that are now mostly farmland are left out. Green squares mark geological wonders and gold diamonds mark famous landmarks. Their photos load from Wikipedia and Wikimedia Commons when you open one, each with its author and license.</p>
     <h3>Storms</h3>
     <p id="aboutStorms">Tropical storm tracks from IBTrACS, the global best-track archive kept by NOAA. Turn them on with the storm button or in Layers. Each line is colored by the storm's strength at that point, and the year slider picks the season. Latest news shows storms active in the last two days.</p>
     <h3>News by day</h3>
@@ -270,16 +271,16 @@ body.tmin #load.side{bottom:76px}
   <div id="tlab" aria-live="polite"></div>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/d3-geo@3.1.0/dist/d3-geo.min.js"></script>
+<script src="lib/three/build/three.min.js"></script>
+<script src="lib/three/examples/js/shaders/CopyShader.js"></script>
+<script src="lib/three/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="lib/three/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="lib/three/examples/js/postprocessing/RenderPass.js"></script>
+<script src="lib/three/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="lib/three/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="lib/topojson-client/dist/topojson-client.min.js"></script>
+<script src="lib/d3-array/dist/d3-array.min.js"></script>
+<script src="lib/d3-geo/dist/d3-geo.min.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -493,13 +494,13 @@ function addPlace(f, kind, name, sub) {
 }
 const inB = (b, lon, lat) => lat >= b[0][1] - 0.01 && lat <= b[1][1] + 0.01 && (b[0][0] <= b[1][0] ? lon >= b[0][0] - 0.01 && lon <= b[1][0] + 0.01 : lon >= b[0][0] || lon <= b[1][0]);
 let isLand = () => false, forestAt = () => 0;
-// land class: 0 sea, 1 open land, 2 tropical forest, 3 conifer and boreal forest, 4 temperate broadleaf forest
-const FOREST_CLS = { 1: 2, 3: 2, 14: 2, 5: 3, 6: 3, 4: 4 };
+// land class: 0 sea, 1 open land, 2 tropical forest and mangroves, 3 conifer and boreal forest
+const FOREST_CLS = { 1: 2, 3: 2, 14: 2, 5: 3, 6: 3 };
 const landCls = (lo, la) => isLand(lo, la) ? (FOREST_CLS[forestAt(lo, la)] || 1) : 0;
 function landPal() {
-  const g = $('#lyGreen').checked, f = $('#lyForest').checked, base = hex(g ? 0x2fb36a : 0x3aa6ea);
-  const tf = hex(0x45ff8c).map(v => v * 1.25), cf = hex(0x2fe07a).map(v => v * 1.2), bf = hex(0x7fe06a).map(v => v * 1.05);
-  return [null, base, f ? tf : base, f ? cf : base, f ? bf : base];
+  const f = $('#lyForest').checked, base = hex(0x3aa6ea);
+  const tf = hex(0x45ff8c).map(v => v * 1.25), cf = hex(0x2fe07a).map(v => v * 1.2);
+  return [null, base, f ? tf : base, f ? cf : base];
 }
 function patchPal() { const l = landPal(); return [null, hex(0x1d74b0).map(v => v * 0.6), ...l.slice(1)]; }
 let countryList = [], stateList = [], countyByState = new Map(), stateName = new Map();
@@ -553,16 +554,16 @@ function buildNature() {
   const n = natItems.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), shp = new Float32Array(n), sp = [], sc = [];
   natItems.forEach((x, i) => {
     const c = new THREE.Color(NAT_COL[x.t]), sel = natSel === x;
-    pos.set([x.p.x, x.p.y, x.p.z], i * 3); col.set([c.r, c.g, c.b], i * 3); size[i] = sel ? 19 : 12; shp[i] = x.t === 'w' ? 0 : 1;
+    pos.set([x.p.x, x.p.y, x.p.z], i * 3); col.set([c.r, c.g, c.b], i * 3); size[i] = (sel ? 25 : x.t === 'w' ? 17 : 20); shp[i] = x.t === 'w' ? 0 : 1;
     const a = v3(x.lo, x.la, 1.0002), b = v3(x.lo, x.la, sel ? 1.026 : 1.012);
     sp.push(a.x, a.y, a.z, b.x, b.y, b.z); sc.push(c.r * .2, c.g * .2, c.b * .2, c.r * .8, c.g * .8, c.b * .8);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('pcol', new THREE.BufferAttribute(col, 3)); g.setAttribute('psize', new THREE.BufferAttribute(size, 1)); g.setAttribute('pshape', new THREE.BufferAttribute(shp, 1));
   const pts = new THREE.Points(g, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, blending: THREE.NormalBlending,
     vertexShader: `attribute vec3 pcol;attribute float psize;attribute float pshape;varying vec3 vC;varying float vS;void main(){vC=pcol;vS=pshape;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=psize*${dpr.toFixed(2)};}`,
-    fragmentShader: 'varying vec3 vC;varying float vS;void main(){vec2 d=abs(gl_PointCoord-.5);float m=vS<.5?max(d.x,d.y):(d.x+d.y)*.72;if(m>.5)discard;float core=1.-smoothstep(.27,.31,m);float rim=smoothstep(.2,.26,m)*core;float glow=(1.-smoothstep(.3,.5,m))*.45;gl_FragColor=vec4(vC*(core*.75+glow)+vec3(rim*.5),1.);}'
+    fragmentShader: 'varying vec3 vC;varying float vS;void main(){vec2 d=abs(gl_PointCoord-.5);float m=vS<.5?max(d.x,d.y):(d.x+d.y)*.72;if(m>.5)discard;vec3 c=m<.35?vC:(m<.43?vec3(1.):vec3(0.,.04,.08));float a=m<.43?1.:.85;gl_FragColor=vec4(c,a);}'
   }));
   pts.renderOrder = 6;
   const sg = new THREE.BufferGeometry();
@@ -967,7 +968,7 @@ $('#lyStorms').onchange = () => setStorms($('#lyStorms').checked);
 $('#storm').onclick = () => setStorms(!stormsOn());
 $('#rot').onclick = () => { autoRot = !autoRot; spinning = autoRot; $('#rot').setAttribute('aria-pressed', autoRot); dirty = true; };
 $('#home').onclick = () => { select(null); flyTo(HOME.lon, HOME.lat, homeAlt(), 1600); };
-for (const id of ['lyGreen', 'lyForest']) $('#' + id).onchange = () => { if (layers.land) recolor(layers.land, landPal()); if (patch) recolor(patch, patchPal()); dirty = true; renderKeys(); };
+for (const id of ['lyForest']) $('#' + id).onchange = () => { if (layers.land) recolor(layers.land, landPal()); if (patch) recolor(patch, patchPal()); dirty = true; renderKeys(); };
 for (const id of ['lyWonders', 'lyLandmarks']) $('#' + id).onchange = () => { if (natSel && !$(natSel.t === 'w' ? '#lyWonders' : '#lyLandmarks').checked) closeCard(); buildNature(); renderKeys(); };
 for (const id of ['lyCountries', 'lyStates', 'lyCounties', 'lyGrid', 'lyEq', 'lyLabels', 'lyPins']) $('#' + id).onchange = () => { pinLayer.visible = $('#lyPins').checked; if (layers.equator) layers.equator.visible = $('#lyEq').checked; dirty = true; if (typeof renderKeys === 'function') renderKeys(); };
 addEventListener('resize', resize);
@@ -1038,7 +1039,7 @@ function newsDays() {
 function buildDays() {
   const sel = $('#tday'), list = newsDays();
   if (mode.day && !list.some(([k]) => k === mode.day)) mode.day = '';
-  sel.innerHTML = '<option value="">All recent days</option>' + list.map(([k, n]) => `<option value="${k}">${esc(fmtDate(k).replace(/, \d{4}$/, k.slice(0, 4) == new Date().getFullYear() ? '' : ', ' + k.slice(0, 4)))} · ${n}</option>`).join('');
+  sel.innerHTML = '<option value="">All recent days</option>' + list.map(([k, n]) => `<option value="${esc(k)}">${esc(fmtDate(k).replace(/, \d{4}$/, k.slice(0, 4) == new Date().getFullYear() ? '' : ', ' + k.slice(0, 4)))} · ${n}</option>`).join('');
   sel.value = mode.day;
 }
 async function loadArchive(refresh) {
@@ -1143,9 +1144,11 @@ function closeCard() { $('#card').hidden = true; pinSel = null; buildPins(); if 
 // keep the color key column clear of the story card on wide screens
 function fitSide() {
   const rs = $('#rside'), card = $('#card');
-  if (card.hidden || innerWidth <= 600) { rs.style.maxHeight = ''; return; }
-  const top = card.getBoundingClientRect().bottom + 10, bottom = parseFloat(getComputedStyle(rs).bottom) || 0;
-  rs.style.maxHeight = Math.max(120, innerHeight - top - bottom) + 'px';
+  if (card.hidden || innerWidth <= 600) { rs.style.maxHeight = ''; $('#keys').style.display = ''; return; }
+  const top = card.getBoundingClientRect().bottom + 10, bottom = parseFloat(getComputedStyle(rs).bottom) || 0, mh = Math.max(120, innerHeight - top - bottom);
+  rs.style.maxHeight = mh + 'px';
+  // hide the color key while a card leaves it too little room, rather than squashing it to a sliver
+  $('#keys').style.display = mh - $('#nav').offsetHeight < 110 ? 'none' : '';
 }
 addEventListener('resize', fitSide);
 // keep the card and side buttons above the year bar, whatever its height
@@ -1163,7 +1166,7 @@ function goEvent(e) {
 }
 function buildCats() {
   const cnt = {}; for (const e of EV) cnt[e.c] = (cnt[e.c] || 0) + 1;
-  $('#cats').innerHTML = Object.keys(CATS).map(c => `<label><input type="checkbox" data-c="${c}" ${catOn[c] ? 'checked' : ''}><span class="dot" style="color:${CAT_COL[c]}"></span>${esc(CATS[c])}<small>${cnt[c] || 0}</small></label>`).join('');
+  $('#cats').innerHTML = Object.keys(CATS).map(c => `<label><input type="checkbox" data-c="${esc(c)}" ${catOn[c] ? 'checked' : ''}><span class="dot" style="color:${CAT_COL[c]}"></span>${esc(CATS[c])}<small>${cnt[c] || 0}</small></label>`).join('');
   $('#cats').querySelectorAll('input').forEach(i => i.onchange = () => { catOn[i.dataset.c] = i.checked; refreshPins(); });
 }
 function refreshPins() {
@@ -1204,7 +1207,7 @@ function loadStorms() {
       st.pk = pk; st.pts = st.p.map(q => v3(q[1], q[0], 1.0042));
     }
     STORMS = d;
-    stormNow = (d.now || []).filter(x => isFinite(x.la) && isFinite(x.lo) && isFinite(x.w));
+    stormNow = (d.now || []).filter(x => isFinite(x.la) && isFinite(x.lo) && isFinite(x.w) && Date.now() - Date.parse(x.t) < 2 * 864e5);
     const last = d.storms.reduce((m, st) => st.e > m ? st.e : m, '');
     $('#aboutStorms').textContent += ` The archive has ${d.storms.length.toLocaleString()} storms from 1990 to ${fmtDate(last)}` + (d.archive_checked ? ', and the news crawler adds new storms and current positions on each run.' : '. Newer storms arrive once the news crawler runs on GitHub.');
     buildStorms(); updateTimeLabel(); renderKeys();
@@ -1222,7 +1225,7 @@ async function refreshStorms() {
       let pk = st.p[0]; for (const q of st.p) if (q[2] > pk[2]) pk = q;
       st.pk = pk; st.pts = st.p.map(q => v3(q[1], q[0], 1.0042));
     }
-    STORMS = d; stormNow = (d.now || []).filter(x => isFinite(x.la) && isFinite(x.lo) && isFinite(x.w));
+    STORMS = d; stormNow = (d.now || []).filter(x => isFinite(x.la) && isFinite(x.lo) && isFinite(x.w) && Date.now() - Date.parse(x.t) < 2 * 864e5);
     stormSel = selId ? d.storms.find(st => st.id === selId) || null : null;
     buildStorms(); updateTimeLabel(); renderKeys();
   } catch (e) { }
@@ -1376,7 +1379,7 @@ async function loadStatsIndex() {
 function renderOvSelect() {
   const sel = $('#ovSel'), cur = curOv ? curOv.meta.id : '';
   const ids = favs.slice(); if (cur && !ids.includes(cur)) ids.unshift(cur);
-  sel.innerHTML = '<option value="">None</option>' + ids.map(id => { const m = STATS.byId.get(id); return `<option value="${id}">${favs.includes(id) ? '★ ' : ''}${esc(m.name)}</option>`; }).join('') + '<option value="__more">More overlays…</option>';
+  sel.innerHTML = '<option value="">None</option>' + ids.map(id => { const m = STATS.byId.get(id); return `<option value="${esc(id)}">${favs.includes(id) ? '★ ' : ''}${esc(m.name)}</option>`; }).join('') + '<option value="__more">More overlays…</option>';
   sel.value = cur;
 }
 $('#ovSel').onchange = () => {
@@ -1395,7 +1398,7 @@ function renderOvList() {
     const fav = favs.includes(m.id);
     if (fav && lastCat === null) { html += '<li><h3>Favorites</h3></li>'; lastCat = '★'; }
     if (!fav && m.cat !== lastCat) { html += `<li><h3>${esc(m.cat)}</h3></li>`; lastCat = m.cat; }
-    html += `<li class="${curOv && curOv.meta.id === m.id ? 'on' : ''}"><button class="star" data-s="${m.id}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from' : 'Add to'} favorites: ${esc(m.name)}">★</button><button class="nm" data-o="${m.id}"><span>${esc(m.name)}<small>${m.y0 === m.y1 ? m.y1 : m.y0 + '–' + m.y1} · ${esc(m.src)}</small></span></button></li>`;
+    html += `<li class="${curOv && curOv.meta.id === m.id ? 'on' : ''}"><button class="star" data-s="${esc(m.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from' : 'Add to'} favorites: ${esc(m.name)}">★</button><button class="nm" data-o="${esc(m.id)}"><span>${esc(m.name)}<small>${m.y0 === m.y1 ? m.y1 : m.y0 + '–' + m.y1} · ${esc(m.src)}</small></span></button></li>`;
   }
   $('#ovList').innerHTML = html || '<li><p>No statistic matches. Try a broader word.</p></li>';
 }
@@ -1611,18 +1614,18 @@ function renderKeys() {
   if (zk) {
     const fo = $('#lyForest').checked, w = $('#lyWonders').checked, l = $('#lyLandmarks').checked, cw = NAT.filter(x => x.t === 'w').length, cl = NAT.length - cw;
     const fr = (c, t) => `<div class="kc"><span class="ksym fr" style="color:${c}"></span>${t}</div>`;
-    zk.innerHTML = fo || ((w || l) && NAT.length) ? '<h3>Nature</h3>' + (fo ? fr('#45ff8c', 'Tropical forest') + fr('#2fe07a', 'Conifer and boreal forest') + fr('#7fe06a', 'Temperate broadleaf forest') : '')
+    zk.innerHTML = fo || ((w || l) && NAT.length) ? '<h3>Nature</h3>' + (fo ? fr('#45ff8c', 'Dense tropical forest') + fr('#2fe07a', 'Dense conifer and boreal forest') : '')
       + (w && cw ? `<div class="kc"><span class="ksym sq"></span>Geological wonders<small>${cw}</small></div>` : '') + (l && cl ? `<div class="kc"><span class="ksym dm"></span>Landmarks<small>${cl}</small></div>` : '') : '';
   }
   const nk = $('#newsKey');
   if (!EV.length || !$('#lyPins').checked) { nk.innerHTML = ''; return; }
   const cnt = {}; for (const e of pinItems) cnt[e.c] = (cnt[e.c] || 0) + 1;
-  nk.innerHTML = '<h3>News pins</h3>' + Object.keys(CATS).map(c => `<button class="kc" data-c="${c}" aria-pressed="${!!catOn[c]}" title="Show or hide ${esc(CATS[c])}"><span class="dot" style="color:${CAT_COL[c]}"></span>${esc(CATS[c])}<small>${catOn[c] ? (cnt[c] || 0) : 'off'}</small></button>`).join('');
+  nk.innerHTML = '<h3>News pins</h3>' + Object.keys(CATS).map(c => `<button class="kc" data-c="${esc(c)}" aria-pressed="${!!catOn[c]}" title="Show or hide ${esc(CATS[c])}"><span class="dot" style="color:${CAT_COL[c]}"></span>${esc(CATS[c])}<small>${catOn[c] ? (cnt[c] || 0) : 'off'}</small></button>`).join('');
 }
 $('#newsKey').addEventListener('click', ev => {
   const b = ev.target.closest('button[data-c]'); if (!b) return;
   const c = b.dataset.c; catOn[c] = !catOn[c]; buildCats(); refreshPins();
-  const nb = $(`#newsKey button[data-c="${c}"]`); if (nb) nb.focus({ preventScroll: true });
+  const nb = [...$('#newsKey').querySelectorAll('button[data-c]')].find(x => x.dataset.c === c); if (nb) nb.focus({ preventScroll: true });
 });
 function setKeysMin(m, focus) {
   ui.keys = m; saveUI();

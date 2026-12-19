@@ -215,7 +215,13 @@ def main():
     now_pts = []
     try:
         for g in gdacs_storms(read_source('gdacs', args.fixtures)):
-            if SAFE.match(g['n']):
+            if not SAFE.match(g['n']):
+                continue
+            try:  # a position more than 2 days old is no longer current
+                age = (now - dt.datetime.fromisoformat(str(g.get('t', '')).replace('Z', '+00:00'))).total_seconds()
+            except ValueError:
+                continue
+            if age < 2 * 86400:
                 now_pts.append(g)
         changed = True
         log(f'Current positions: {len(now_pts)}')
