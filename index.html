@@ -128,7 +128,16 @@ select{flex:1;min-height:40px;font:inherit;font-size:15px;color:#ecfaff;backgrou
 #card .pg{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:13px;color:var(--dim)}
 #card .pg:empty{display:none}
 #time{left:12px;right:12px;bottom:12px;padding:6px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#time input[type=range]{flex:1 1 240px;accent-color:var(--acc);height:36px;margin:0}
+#trange{position:relative;flex:1 1 240px;height:46px;min-width:120px}
+#trange .rtrack{position:absolute;left:9px;right:9px;bottom:13px;height:4px;border-radius:2px;background:rgba(140,200,255,.25)}
+#trange .rfill{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:2px}
+#trange input[type=range]{position:absolute;left:0;right:0;bottom:0;width:100%;height:30px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+#trange input[type=range]::-webkit-slider-runnable-track{background:none;height:30px}
+#trange input[type=range]::-moz-range-track{background:none}
+#trange input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:18px;height:26px;margin-top:2px;border-radius:5px;background:#e8f6ff;border:2px solid var(--acc);cursor:ew-resize;box-shadow:0 0 6px rgba(61,213,255,.6)}
+#trange input[type=range]::-moz-range-thumb{pointer-events:auto;width:14px;height:22px;border-radius:5px;background:#e8f6ff;border:2px solid var(--acc);cursor:ew-resize}
+#trange input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid #fff;outline-offset:2px}
+#trange .rlab{position:absolute;top:0;transform:translateX(-50%);font-size:12px;font-weight:600;color:#fff;white-space:nowrap;pointer-events:none;text-shadow:0 0 4px #000}
 #tlab{min-width:210px;font-size:13px;color:var(--dim)}
 #tlab b{font-size:16px;color:#fff;font-weight:600;margin-right:6px}
 #tday{flex:0 0 auto;width:auto;max-width:190px;font-size:14px;padding:4px 6px}
@@ -177,7 +186,7 @@ body.tmin #load.side{bottom:76px}
 #keys #legend:empty{display:none}
 #info{bottom:76px}
 #load.side{bottom:130px}
-@media(max-width:600px){#card{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:12px;width:auto;max-height:44vh}#time{gap:4px 6px}#time input[type=range]{flex:1 1 60px}#tlab{min-width:0;flex:1 1 100%;order:-1}#tlatest{padding:0 8px}#tday{flex:0 1 auto;max-width:150px}#info{bottom:calc(var(--tbh,106px) + 24px)}#rside{bottom:calc(var(--tbh,106px) + 24px);max-height:calc(100vh - var(--tbh,106px) - 46px)}#keys{width:200px}#info{display:none}#nav{gap:4px;padding:4px}#nav button{width:40px;height:40px}#top{width:calc(100vw - 24px)}}
+@media(max-width:600px){#card{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:12px;width:auto;max-height:44vh}#time{gap:4px 6px}#trange{flex:1 1 100%}#tlab{min-width:0;flex:1 1 100%;order:-1}#tlatest{padding:0 8px}#tday{flex:0 1 auto;max-width:150px}#info{bottom:calc(var(--tbh,106px) + 24px)}#rside{bottom:calc(var(--tbh,106px) + 24px);max-height:calc(100vh - var(--tbh,106px) - 46px)}#keys{width:200px}#info{display:none}#nav{gap:4px;padding:4px}#nav button{width:40px;height:40px}#top{width:calc(100vw - 24px)}}
 @media(max-width:600px){#top{padding:10px}h1{font-size:18px;margin-bottom:8px}.layers{font-size:13px;gap:0 12px}#info{font-size:13px;bottom:12px}}
 @media(max-width:600px){#game{top:auto;bottom:calc(var(--tbh,106px) + 24px);left:12px;right:66px;width:auto;max-height:34vh;padding:8px 10px}#game .glb,#game .glog,#game .gintro,#game .gopt{display:none}#game .grow{margin:4px 0}#card .ph img{height:130px}#card .ph .pbox{height:70px}body.tmin #card{bottom:76px}body.tmin #rside{bottom:12px}#time.min{left:12px}}
 </style>
@@ -279,12 +288,12 @@ body.tmin #load.side{bottom:76px}
 </div>
 </div>
 <div class="pane" id="time">
-  <button class="tb mini" id="tMin" aria-expanded="true" aria-controls="tBody" aria-label="Hide year slider" title="Hide year slider"><span class="i-open"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="i-shut"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="12" r="3.2" fill="currentColor"/><path d="M3 7v10M21 7v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b id="tMinYr"></b></span></button>
+  <button class="tb mini" id="tMin" aria-expanded="true" aria-controls="tBody" aria-label="Hide date bar" title="Hide date bar"><span class="i-open"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="i-shut"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="12" r="3.2" fill="currentColor"/><path d="M3 7v10M21 7v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b id="tMinYr"></b></span></button>
   <div id="tBody">
   <button class="tb" id="tplay" aria-label="Play through the years">&#9654;</button>
-  <button class="tb" id="tlatest" aria-pressed="true">Latest news</button>
+  <button class="tb" id="tlatest" aria-pressed="true">Today</button>
 <select id="tday" aria-label="News day"><option value="">All recent days</option></select>
-  <input type="range" id="tyear" min="1990" max="2026" step="1" value="2026" aria-label="Year">
+  <div id="trange"><div class="rtrack"><div class="rfill" id="tfill"></div></div><input type="range" id="tfrom" min="0" max="1000" step="1" value="1000" aria-label="From date"><input type="range" id="tto" min="0" max="1000" step="1" value="1000" aria-label="To date"><span class="rlab" id="tfromL"></span><span class="rlab" id="ttoL"></span></div>
   <label id="tall"><input type="checkbox" id="tallc">All years</label>
   <div id="tlab" aria-live="polite"></div>
   </div>
@@ -773,7 +782,7 @@ async function init() {
   $('#info').innerHTML = '<span>' + HINT + '</span>';
   const world = await getJSON('data/countries-50m.json', 'world map');
   loadEl.textContent = 'Drawing the mesh…'; await nextFrame();
-  const countriesFC = topojson.feature(world, world.objects.countries); worldFC = countriesFC;
+  const countriesFC = topojson.feature(world, world.objects.countries); worldFC = countriesFC; setTimeout(respreadPins, 0);
 
   // land mask (equirectangular raster) decides which mesh triangles are land
   const W = 2048, H = 1024, mc = document.createElement('canvas'); mc.width = W; mc.height = H;
@@ -1112,7 +1121,11 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 let EV = [], CATS = {}, NEWS_DATE = '', pinItems = [], pinSel = null, qWords = [];
 const catOn = {};
 let YMAX = Math.max(new Date().getFullYear(), 2026);
-const mode = { latest: true, year: YMAX, all: false, day: '' };
+const mode = { latest: true, year: YMAX, all: false, day: '', from: '', to: '' };
+// the date bar's two handles: from and to, as YYYY-MM-DD; the globe opens on today alone
+const DMIN = '1990-01-01';
+const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const todayStr = () => ymd(Date.now());
 let ARC = { days: {} }, ARC_ITEMS = {}, arcMonths = {};
 const evYear = e => +e.d.slice(0, 4);
 const words = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9.]+/).filter(w => w.length >= 2);
@@ -1123,6 +1136,49 @@ function fmtDate(d) {
   const B = p(b);
   return A[1] === B[1] ? `${MON[A[1] - 1]} ${A[2]}–${B[2]}, ${A[0]}` : `${MON[A[1] - 1]} ${A[2]} – ${MON[B[1] - 1]} ${B[2]}, ${B[0]}`;
 }
+// Stories that name only a country (or a state) get spread out inside that country around the point the
+// crawler chose, so they don't pile up on one spot. Each pin's spot comes from its id, so it stays put.
+const hash32 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const spotOf = new Map();
+// a world raster of country numbers, so "which country is this point in" is one lookup
+let CR = null;
+function countryRaster() {
+  if (CR || !worldFC) return CR;
+  const W = 2048, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false;
+  const path = d3.geoPath(d3.geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, H / 2]), x);
+  worldFC.features.forEach((f, i) => { const k = i + 1; x.fillStyle = `rgb(${k & 255},${k >> 8},200)`; x.beginPath(); path(f); x.fill(); });
+  const d = x.getImageData(0, 0, W, H).data, id = new Int16Array(W * H), area = new Float64Array(worldFC.features.length + 1);
+  for (let y = 0; y < H; y++) { const w = Math.cos((90 - (y + 0.5) / H * 180) * Math.PI / 180) * (360 / W) * (180 / H); for (let i = 0; i < W; i++) { const q = (y * W + i) * 4; if (d[q + 2] !== 200) continue; const k = d[q] | (d[q + 1] << 8); id[y * W + i] = k; area[k] += w; } }
+  CR = { W, H, id, area };
+  return CR;
+}
+function countryNum(lo, la) {
+  const r = countryRaster(); if (!r) return 0;
+  const x = Math.min(r.W - 1, Math.max(0, Math.floor(((lo + 540) % 360 - 180 + 180) / 360 * r.W))), y = Math.min(r.H - 1, Math.max(0, Math.floor((90 - la) / 180 * r.H)));
+  return r.id[y * r.W + x];
+}
+const roughPlace = e => e.k === 'news' && !e.ci && !e.ap;
+function placePin(e) {
+  let lo = e.lo, la = e.la;
+  if (roughPlace(e) && worldFC) {
+    const key = e.id + '|' + e.lo + '|' + e.la;
+    if (spotOf.has(key)) [lo, la] = spotOf.get(key);
+    else {
+      const f = countryNum(e.lo, e.la), s = e.st ? 0.3 : 0.55, deg2 = f ? CR.area[f] : 4;
+      const S = e.st ? 14 : Math.max(10, Math.min(700, Math.round(deg2 / (s * s * 1.3))));
+      let k = hash32(e.id) % S;
+      for (let t = 0; t < 50; t++, k = (k + 11) % S) {
+        const r = s * Math.sqrt(k + 0.5), a = k * 2.39996, la2 = Math.max(-85, Math.min(85, e.la + r * Math.sin(a))), lo2 = e.lo + r * Math.cos(a) / Math.max(0.2, Math.cos(la2 * Math.PI / 180));
+        if (!f || countryNum(lo2, la2) === f) { lo = lo2; la = la2; break; }
+      }
+      spotOf.set(key, [lo, la]);
+    }
+  }
+  e.plo = lo; e.pla = la; e.p = v3(lo, la, 1.004);
+  return e;
+}
+function respreadPins() { for (const e of EV) placePin(e); for (const m in ARC_ITEMS) for (const e of ARC_ITEMS[m]) placePin(e); if (typeof refreshPins === 'function' && EV.length) refreshPins(); }
 function placeLine(e) { const out = []; for (const x of [e.co, e.st, e.ci]) if (x && !out.includes(x)) out.push(x); return out.join(' / '); }
 function dateLine(e) {
   if (e.ts && /^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(e.ts)) {
@@ -1142,7 +1198,7 @@ async function loadNews(refresh) {
     const selId = pinSel && pinSel.id;
     CATS = d.cats; NEWS_DATE = d.updated;
     if (d.by !== 'crawler') $('#aboutHow').textContent = "Claude gathers each batch from several news outlets, sorts every incident into a category, writes a short summary and places it on the map. Each card names the outlets it came from. The page can't search the web itself, so the news stays as it is until the next refresh.";
-    EV = d.items.map(e => ({ ...e, p: v3(e.lo, e.la, 1.004), hay: words([e.t, e.s, e.co, e.st, e.ci, e.tg, d.cats[e.c], e.src, e.d.slice(0, 4)].join(' ')).join(' ') }));
+    EV = d.items.map(e => placePin({ ...e, hay: words([e.t, e.s, e.co, e.st, e.ci, e.tg, d.cats[e.c], e.src, e.d.slice(0, 4)].join(' ')).join(' ') }));
     for (const c in CATS) if (!(c in catOn)) catOn[c] = true;
     if (selId) pinSel = EV.find(e => e.id === selId) || null;
     const nd = EV.filter(e => e.k === 'news').map(e => e.d.split('/')).flat().sort();
@@ -1157,10 +1213,15 @@ async function loadNews(refresh) {
 setInterval(() => { if (!document.hidden) { loadNews(true); loadArchive(true); if (typeof refreshStorms === 'function') refreshStorms(); } }, 20 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (window.__lastNewsCheck || 0) > 20 * 60 * 1000) { window.__lastNewsCheck = Date.now(); loadNews(true); loadArchive(true); if (typeof refreshStorms === 'function') refreshStorms(); } });
 const onDay = (e, d) => { const [a, b] = e.d.split('/'); return a <= d && d <= (b || a); };
+// does an event's date (a day, or a span written a/b) fall inside the chosen range?
+function inRange(e, a, b) {
+  const [x, y] = e.d.split('/'), lo = (x + '-01-01').slice(0, 10), hi = ((y || x) + '-12-31').slice(0, 10);
+  return lo <= b && hi >= a;
+}
 function visibleEvents() {
-  const day = !mode.all && mode.latest && mode.day;
-  const pool = day ? EV.filter(e => e.k === 'news' && onDay(e, day)).concat((ARC_ITEMS[day.slice(0, 7)] || []).filter(e => onDay(e, day) && !EV.some(x => x.id === e.id))) : EV;
-  return pool.filter(e => catOn[e.c] && (mode.all || day || (mode.latest ? e.k === 'news' : evYear(e) === mode.year)) && (!qWords.length || matches(e.hay, qWords)));
+  const a = mode.from || DMIN, b = mode.to || todayStr(), ids = new Set(EV.map(e => e.id)), pool = EV.slice();
+  for (const m in ARC_ITEMS) if (m >= a.slice(0, 7) && m <= b.slice(0, 7)) for (const e of ARC_ITEMS[m]) if (!ids.has(e.id)) { ids.add(e.id); pool.push(e); }
+  return pool.filter(e => catOn[e.c] && inRange(e, a, b) && (!qWords.length || matches(e.hay, qWords)));
 }
 // ---------- news days ----------
 function newsDays() {
@@ -1171,9 +1232,9 @@ function newsDays() {
 }
 function buildDays() {
   const sel = $('#tday'), list = newsDays();
-  if (mode.day && !list.some(([k]) => k === mode.day)) mode.day = '';
-  sel.innerHTML = '<option value="">All recent days</option>' + list.map(([k, n]) => `<option value="${esc(k)}">${esc(fmtDate(k).replace(/, \d{4}$/, k.slice(0, 4) == new Date().getFullYear() ? '' : ', ' + k.slice(0, 4)))} · ${n}</option>`).join('');
-  sel.value = mode.day;
+  sel.innerHTML = '<option value="">Pick a news day</option><option value="all">All recent days</option>' + list.map(([k, n]) => `<option value="${esc(k)}">${esc(fmtDate(k).replace(/, \d{4}$/, k.slice(0, 4) == new Date().getFullYear() ? '' : ', ' + k.slice(0, 4)))} · ${n}</option>`).join('');
+  sel.value = mode.day && list.some(([k]) => k === mode.day) ? mode.day : '';
+  if (!rangeSet && list.length) { setRange(newestDay(), null, true); rangeChanged(); }
 }
 async function loadArchive(refresh) {
   try {
@@ -1192,16 +1253,17 @@ async function loadArcMonth(m) {
     const r = await fetch(`data/news-archive/${m}.json`, { cache: 'no-cache' });
     if (!r.ok) return;
     const d = await r.json();
-    ARC_ITEMS[m] = (d.items || []).filter(e => e && e.k === 'news' && CATS[e.c] && typeof e.d === 'string' && isFinite(e.la) && isFinite(e.lo)).map(e => ({ ...e, p: v3(e.lo, e.la, 1.004), hay: words([e.t, e.s, e.co, e.st, e.ci, e.tg, CATS[e.c], e.src, e.d.slice(0, 4)].join(' ')).join(' ') }));
+    ARC_ITEMS[m] = (d.items || []).filter(e => e && e.k === 'news' && CATS[e.c] && typeof e.d === 'string' && isFinite(e.la) && isFinite(e.lo)).map(e => placePin({ ...e, hay: words([e.t, e.s, e.co, e.st, e.ci, e.tg, CATS[e.c], e.src, e.d.slice(0, 4)].join(' ')).join(' ') }));
   } catch (e) { arcMonths[m] = false; }
 }
-async function setDay(d) {
-  mode.day = d; $('#tday').value = d;
-  $('#tallc').checked = false; mode.all = false; setLatest(true);
-  if (d && !EV.some(e => e.k === 'news' && onDay(e, d))) { $('#tlab').textContent = 'Loading that day…'; await loadArcMonth(d.slice(0, 7)); if (mode.day !== d) return; }
-  refreshPins(); paintOverlay();
-}
-$('#tday').onchange = () => setDay($('#tday').value);
+// today, or the newest day with news when today has none yet
+function newestDay() { const t = todayStr(), list = newsDays(); return list.some(([k, n]) => k === t && n > 0) || !list.length ? t : (list.find(([k]) => k <= t) || [t])[0]; }
+async function setDay(d) { const x = d || newestDay(); setRange(x, x); await rangeChanged(); }
+$('#tday').onchange = async () => {
+  const v = $('#tday').value; if (!v) return;
+  if (v === 'all') { const days = newsDays(); setRange(days.length ? days[days.length - 1][0] : todayStr(), todayStr()); await rangeChanged(); }
+  else setDay(v);
+};
 function buildPins() {
   for (const c of [...pinLayer.children]) { pinLayer.remove(c); c.geometry.dispose(); }
   pinItems = visibleEvents();
@@ -1210,7 +1272,7 @@ function buildPins() {
   pinItems.forEach((e, i) => {
     const c = new THREE.Color(CAT_COL[e.c]), sel = pinSel === e;
     pos.set([e.p.x, e.p.y, e.p.z], i * 3); col.set([c.r, c.g, c.b], i * 3); size[i] = sel ? 17 : 10;
-    const a = v3(e.lo, e.la, 1.0002), b = v3(e.lo, e.la, sel ? 1.03 : 1.016);
+    const a = v3(e.plo ?? e.lo, e.pla ?? e.la, 1.0002), b = v3(e.plo ?? e.lo, e.pla ?? e.la, sel ? 1.03 : 1.016);
     sp.push(a.x, a.y, a.z, b.x, b.y, b.z); sc.push(c.r * .25, c.g * .25, c.b * .25, c.r, c.g, c.b);
   });
   const g = new THREE.BufferGeometry();
@@ -1265,6 +1327,7 @@ function openCard(list, i) {
     <h2>${esc(e.t)}</h2>
     <div class="pl">${esc(placeLine(e))}</div>
     <div class="dt">${esc(dateLine(e))}</div>
+    ${e.k === 'news' && !e.ci ? `<p class="kn">The sources don't name a city, so the pin is placed ${e.ap ? 'at one of the big cities' : 'somewhere'} in ${esc(e.st || e.co || 'the country')}.</p>` : ''}
     <p>${esc(e.s)}</p>
     <div class="meta"><span><span class="dot" style="color:${CAT_COL[e.c]}"></span>${esc(CATS[e.c] || '')}</span><span>Source: ${esc(e.src)}</span></div>
     ${readMore(e)}
@@ -1288,13 +1351,13 @@ addEventListener('resize', fitSide);
 if (window.ResizeObserver) new ResizeObserver(() => { document.documentElement.style.setProperty('--tbh', $('#time').offsetHeight + 'px'); fitSide(); }).observe($('#time'));
 function goEvent(e) {
   if (!visibleEvents().includes(e)) {
-    if (e.k === 'news') setLatest(true); else setYear(evYear(e));
+    { const [x, y] = e.d.split('/'); setRange(x.length === 10 ? x : x.slice(0, 4) + '-01-01', (y || x).length === 10 ? (y || x) : (y || x).slice(0, 4) + '-12-31'); rangeChanged(); }
     if (!catOn[e.c]) { catOn[e.c] = true; buildCats(); }
     if (qWords.length && !matches(e.hay, qWords)) clearFilter();
     refreshPins();
   }
   spinning = false; idleAt = performance.now();
-  flyTo(e.lo, e.la, Math.min(Math.max(view.alt, 0.5), 1.1), 1500);
+  flyTo(e.plo ?? e.lo, e.pla ?? e.la, Math.min(Math.max(view.alt, 0.5), 1.1), 1500);
   openCard([e], 0);
 }
 function buildCats() {
@@ -1320,7 +1383,7 @@ function updateFilt() {
   const other = EV.filter(e => catOn[e.c] && matches(e.hay, qWords)).length - pinItems.length;
   f.innerHTML = `Pins matching “${esc(qWords.join(' '))}”: ${pinItems.length}${other > 0 && !mode.all ? ` · ${other} more in other years <button class="lk" id="fAll">Show all years</button>` : ''} <button class="lk" id="fClr">Clear</button>`;
   $('#fClr').onclick = () => { q.value = ''; clearFilter(); runSearch(); refreshPins(); };
-  const fa = $('#fAll'); if (fa) fa.onclick = () => { $('#tallc').checked = true; mode.all = true; refreshPins(); };
+  const fa = $('#fAll'); if (fa) fa.onclick = () => { setRange(DMIN, todayStr()); refreshPins(); paintOverlay(); };
 }
 function clearFilter() { qWords = []; }
 
@@ -1443,40 +1506,98 @@ function setStorms(on) {
 }
 function goStorm(st) {
   if (!stormsOn()) setStorms(true);
-  if (!visibleStorms().includes(st)) { $('#tallc').checked = false; mode.all = false; if (st.a) setLatest(true); else setYear(Math.min(YMAX, st.y)); refreshPins(); paintOverlay(); }
+  if (!visibleStorms().includes(st)) { if (st.a) setLatest(true); else setYear(Math.min(YMAX, st.y)); refreshPins(); paintOverlay(); }
   spinning = false; idleAt = performance.now();
   flyTo(st.pk[1], st.pk[0], Math.min(Math.max(view.alt, 0.8), 1.6), 1500);
   openStormCard(st);
 }
 
 // ---------- timeline ----------
-const tyear = $('#tyear');
-tyear.max = YMAX; tyear.value = YMAX;
-function setLatest(on) { mode.latest = on; $('#tlatest').setAttribute('aria-pressed', on); if (on) { mode.year = YMAX; tyear.value = YMAX; } }
-function setYmax(y) { if (!(y > YMAX)) return; const was = mode.latest; YMAX = y; tyear.max = y; if (was) { mode.year = y; tyear.value = y; } }
-function setYear(y) { mode.year = y; tyear.value = y; setLatest(false); mode.day = ''; const td = $('#tday'); if (td) td.value = ''; }
+// The date bar is a range with two handles. Its scale is stretched near today: the last 30 days take
+// the right third, the past year the middle, and 1990 up to a year ago the left third.
+const tfrom = $('#tfrom'), tto = $('#tto');
+const DAY = 864e5, dayNum = s => Math.round(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY), dayStr = n => new Date(n * DAY).toISOString().slice(0, 10);
+const SEG = [[0, 350], [350, 650], [650, 1000]];
+function segDays() { const T = dayNum(todayStr()), M = dayNum(DMIN); return [[M, T - 365], [T - 365, T - 30], [T - 30, T]]; }
+function posToDay(t) { const D = segDays(); for (let i = 0; i < 3; i++) { const [a, b] = SEG[i]; if (t <= b || i === 2) { const [x, y] = D[i]; return dayStr(Math.round(x + (y - x) * Math.min(1, Math.max(0, (t - a) / (b - a))))); } } }
+function dayToPos(s) { const n = dayNum(s), D = segDays(); for (let i = 0; i < 3; i++) { const [x, y] = D[i]; if (n <= y || i === 2) { const [a, b] = SEG[i]; return Math.round(a + (b - a) * Math.min(1, Math.max(0, (n - x) / (y - x)))); } } }
+let rangeSet = false;
+function setRange(a, b, initial) {
+  const t = todayStr(); b = b || a;
+  if (a > b) [a, b] = [b, a];
+  a = a < DMIN ? DMIN : a > t ? t : a; b = b < DMIN ? DMIN : b > t ? t : b;
+  if (!initial) rangeSet = true;
+  mode.from = a; mode.to = b; mode.day = a === b ? a : '';
+  mode.all = a <= DMIN && b >= t; mode.latest = dayNum(b) >= dayNum(t) - 30; mode.year = +b.slice(0, 4);
+  $('#tlatest').setAttribute('aria-pressed', mode.latest && a === b);
+  $('#tallc').checked = mode.all;
+  const td = $('#tday'); if (td) td.value = mode.day && [...td.options].some(o => o.value === mode.day) ? mode.day : '';
+  tfrom.value = dayToPos(a); tto.value = dayToPos(b);
+  syncRange();
+}
+const shortDay = s => { const t = todayStr(); if (s === t) return 'Today'; const m = MON[+s.slice(5, 7) - 1], d = +s.slice(8, 10); return s.slice(0, 4) === t.slice(0, 4) ? `${m} ${d}` : `${m} ${d}, ${s.slice(0, 4)}`; };
+function syncRange() {
+  const w = $('#trange').clientWidth - 18, pa = +tfrom.value, pb = +tto.value;
+  $('#tfill').style.left = (pa / 10) + '%'; $('#tfill').style.right = (100 - pb / 10) + '%';
+  const la = $('#tfromL'), lb = $('#ttoL'), xa = 9 + w * pa / 1000, xb = 9 + w * pb / 1000;
+  tfrom.setAttribute('aria-valuetext', shortDay(mode.from)); tto.setAttribute('aria-valuetext', shortDay(mode.to));
+  // when the handles meet on the right half, the from handle goes on top so it can be pulled back first
+  tfrom.style.zIndex = pb - pa <= 5 && pa > 500 ? 3 : 1; tto.style.zIndex = 2;
+  if (mode.from === mode.to) { la.textContent = shortDay(mode.from); lb.textContent = ''; }
+  else { la.textContent = shortDay(mode.from); lb.textContent = shortDay(mode.to); }
+  // keep labels inside the bar and apart from each other
+  const ga = la.offsetWidth / 2, gb = lb.offsetWidth / 2, W = w + 18;
+  let ca = Math.min(W - ga, Math.max(ga, xa)), cb = Math.min(W - gb, Math.max(gb, xb));
+  if (lb.textContent && cb - ca < ga + gb + 6) { const mid = (ca + cb) / 2; ca = Math.max(ga, mid - (ga + gb + 6) / 2); cb = Math.min(W - gb, ca + ga + gb + 6); ca = Math.min(ca, cb - ga - gb - 6); }
+  la.style.left = ca + 'px'; lb.style.left = cb + 'px';
+}
+// load archived news for the days the range covers (up to a year of months)
+async function rangeChanged() {
+  const a = mode.from, b = mode.to, months = [];
+  for (const k in ARC.days || {}) if (k >= a && k <= b) { const m = k.slice(0, 7); if (!arcMonths[m] && !months.includes(m)) months.push(m); }
+  months.sort().reverse();
+  if (months.length) { refreshPins(); paintOverlay(); $('#tlab').textContent = 'Loading those days…'; await Promise.all(months.slice(0, 12).map(loadArcMonth)); if (mode.from !== a || mode.to !== b) return; }
+  refreshPins(); paintOverlay();
+}
+let rangeT = 0;
+function onHandle(which) {
+  let a = posToDay(+tfrom.value), b = posToDay(+tto.value);
+  if (a > b) { if (which === 'from') { b = a; } else { a = b; } }
+  setRange(a, b);
+  clearTimeout(rangeT); refreshPins(); rangeT = setTimeout(() => { rangeChanged(); }, 250);
+}
+tfrom.addEventListener('input', () => onHandle('from')); tto.addEventListener('input', () => onHandle('to'));
+addEventListener('resize', syncRange);
+if (window.ResizeObserver) new ResizeObserver(syncRange).observe($('#trange'));
+function setLatest(on) { if (on) setRange(todayStr(), todayStr()); }
+function setYmax(y) { if (!(y > YMAX)) return; YMAX = y; }
+function setYear(y) { const t = todayStr(); setRange(`${y}-01-01`, `${y}-12-31` > t ? t : `${y}-12-31`); }
+function rangeText() {
+  if (mode.all) return 'All years';
+  if (mode.from === mode.to) return (mode.from === todayStr() ? 'Today, ' : '') + fmtDate(mode.from);
+  if (mode.from.slice(5) === '01-01' && (mode.to.slice(5) === '12-31' || mode.to === todayStr()) && mode.from.slice(0, 4) === mode.to.slice(0, 4)) return mode.from.slice(0, 4);
+  return mode.from.slice(0, 4) === mode.to.slice(0, 4) ? fmtDate(mode.from + '/' + mode.to) : `${fmtDate(mode.from)} – ${fmtDate(mode.to)}`;
+}
 function updateTimeLabel() {
   const n = pinItems.length, lab = $('#tlab');
   const ns = stormsOn() && STORMS ? stormItems.length : -1;
   const ov = (ns >= 0 ? ` · ${ns} ${ns === 1 ? 'storm' : 'storms'}` : '') + (curOv ? ` · map shows ${curOv.yearNote}` : '');
-  if (mode.all) lab.innerHTML = `<b>All years</b>${n} ${n === 1 ? "pin" : "pins"}${ov}`;
-  else if (mode.latest && mode.day) lab.innerHTML = `<b>${esc(fmtDate(mode.day))}</b>${n} ${n === 1 ? "pin" : "pins"}${ov}`;
-  else if (mode.latest) lab.innerHTML = `<b>Latest news</b>${esc(NEWS_DATE)} · ${n} ${n === 1 ? "pin" : "pins"}${ov}`;
-  else lab.innerHTML = `<b>${mode.year}</b>${n ? n + (n === 1 ? ' event' : ' events') : (mode.year < 1990 ? 'no events stored before 1990' : 'no events')}${ov}`;
+  const none = mode.from === mode.to && mode.from === todayStr() ? 'no news yet today' : mode.to < '1990-01-01' ? 'no events stored before 1990' : 'nothing in these dates';
+  lab.innerHTML = `<b>${esc(rangeText())}</b>${n ? n + (n === 1 ? ' pin' : ' pins') : none}${ov}`;
   if (typeof syncTimeIcon === 'function') syncTimeIcon();
 }
-tyear.addEventListener('input', () => { setYear(+tyear.value); refreshPins(); paintOverlay(); });
 $('#tlatest').onclick = () => { setDay(''); };
-$('#tallc').onchange = () => { mode.all = $('#tallc').checked; refreshPins(); };
+$('#tallc').onchange = () => { if ($('#tallc').checked) setRange(DMIN, todayStr()); else setRange(todayStr(), todayStr()); rangeChanged(); };
+setRange(todayStr(), todayStr(), true);
 let playT = 0;
 $('#tplay').onclick = () => {
   if (playT) { clearInterval(playT); playT = 0; $('#tplay').innerHTML = '&#9654;'; $('#tplay').setAttribute('aria-label', 'Play through the years'); return; }
-  if (mode.latest || mode.year >= YMAX) setYear(curOv ? Math.max(1990, curOv.meta.y0) : 2020); else setYear(mode.year);
+  if (mode.latest || mode.year >= YMAX) setYear(curOv ? Math.max(1990, curOv.meta.y0) : 2020); else setYear(+mode.from.slice(0, 4));
   refreshPins(); paintOverlay();
   $('#tplay').innerHTML = '&#10074;&#10074;'; $('#tplay').setAttribute('aria-label', 'Pause');
   playT = setInterval(() => {
     if (mode.year >= YMAX) { $('#tplay').click(); return; }
-    setYear(mode.year + 1); refreshPins(); paintOverlay();
+    setYear(+mode.from.slice(0, 4) + 1); refreshPins(); paintOverlay();
   }, 900);
 };
 
@@ -1715,13 +1836,13 @@ function setTimeMin(m, focus) {
   document.body.classList.toggle('tmin', m);
   const b = $('#tMin');
   b.setAttribute('aria-expanded', !m);
-  const t = m ? 'Show year slider' : 'Hide year slider';
+  const t = m ? 'Show date bar' : 'Hide date bar';
   b.setAttribute('aria-label', t); b.title = t;
   syncTimeIcon();
-  if (focus) (m ? b : $('#tyear')).focus({ preventScroll: true });
+  if (focus) (m ? b : tto).focus({ preventScroll: true });
 }
 function syncTimeIcon() {
-  $('#tMinYr').textContent = mode.all ? 'All' : mode.latest ? 'Latest' : String(mode.year);
+  $('#tMinYr').textContent = mode.all ? 'All' : mode.from === mode.to && mode.from === todayStr() ? 'Today' : mode.from === mode.to ? shortDay(mode.from) : mode.from.slice(0, 4) === mode.to.slice(0, 4) ? mode.from.slice(0, 4) : `${mode.from.slice(0, 4)}–${mode.to.slice(0, 4)}`;
 }
 $('#topMin').onclick = () => setTopMin(!$('#top').classList.contains('min'), true);
 $('#tMin').onclick = () => setTimeMin(!$('#time').classList.contains('min'), true);

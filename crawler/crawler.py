@@ -262,6 +262,14 @@ class Gazetteer:
                 if key(n) not in AMBIGUOUS:
                     add(n, ('P', i))
         self.maxlen = 4
+        # the biggest cities of each country and each state, for stories that name only the country or state
+        self.big, self.big_adm = {}, {}
+        for i, c in enumerate(self.cities):
+            self.big.setdefault(c[2], []).append(i)
+            self.big_adm.setdefault(c[2] + '.' + c[3], []).append(i)
+        for d, n in ((self.big, 40), (self.big_adm, 12)):
+            for k in d:
+                d[k] = sorted(d[k], key=lambda i: -self.cities[i][6])[:n]
 
     def mentions(self, text):
         """Return list of (ref, in_title) for capitalized place names in text."""
@@ -334,6 +342,28 @@ class Gazetteer:
             if c['ll']:
                 return self.place(topc[0], '', '', *c['ll'])
         return None
+
+    def near_city(self, country, state, seed):
+        """For a story that names only a country (or a state), pick one of its big cities, the bigger the likelier,
+        the same one each time for the same story. Returns (lat, lon) or None."""
+        cc = next((r[1] for r in self.idx.get(key(country or ''), []) if r[0] in ('C', 'D')), None)
+        if not cc:
+            return None
+        pool = None
+        if state:
+            adm = next((r[1] for r in self.idx.get(key(state), []) if r[0] == 'A' and r[1].startswith(cc + '.')), None)
+            pool = self.big_adm.get(adm) if adm else None
+        pool = pool or self.big.get(cc)
+        if not pool:
+            return None
+        weights = [max(1.0, self.cities[i][6]) ** 0.5 for i in pool]
+        r = int(hashlib.sha1(seed.encode()).hexdigest()[:8], 16) / 0xffffffff * sum(weights)
+        for i, w in zip(pool, weights):
+            r -= w
+            if r <= 0:
+                break
+        c = self.cities[i]
+        return round(c[4], 3), round(c[5], 3)
 
     def place(self, cc, st, ci, la, lo):
         return {'co': self.countries.get(cc, {}).get('n', cc), 'st': st, 'ci': ci, 'la': round(la, 3), 'lo': round(lo, 3)}
@@ -526,6 +556,19 @@ def ai_enrich(items, gaz, log):
 
 
 # ---------------------------------------------------------------- output
+def place_rough(items, gaz):
+    """Stories with no city named go to one of the country's (or state's) big cities instead of its middle."""
+    moved = 0
+    for it in items:
+        if it.get('ci') or it.get('ap') or it.get('k') != 'news':
+            continue
+        ll = gaz.near_city(it.get('co'), it.get('st'), it['id'])
+        if ll:
+            it['la'], it['lo'], it['ap'] = ll[0], ll[1], 1
+            moved += 1
+    return moved
+
+
 def spread(items):
     """Nudge pins that share a spot so each can be clicked."""
     spots = {}
@@ -642,6 +685,7 @@ def main():
         for k in ('co', 'st', 'ci'):
             it.setdefault(k, '')
     news = [it for it in items + kept_old if valid(it)]
+    log(f'{place_rough(news, gaz)} pins with no city named placed at a big city of their country or state')
     spread(news)
     data = {'updated': now.strftime('%Y-%m-%dT%H:%MZ'), 'by': 'crawler', 'cats': CATS, 'items': news + history}
     tmp = args.out + '.tmp'
